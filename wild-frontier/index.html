@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>WILD FRONTIER: Zombie Apocalypse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+  <div id="vignette"></div>
+
+  <!-- ===================== LOADING ===================== -->
+  <div id="loadingScreen" class="screen">
+    <div class="load-inner">
+      <div class="logo">WILD <span>FRONTIER</span></div>
+      <div class="tagline">SURVIVE... FIGHT... REPEAT...</div>
+      <div class="load-bar"><div id="loadFill"></div></div>
+      <div id="loadText">Loading Wild Frontier...</div>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div id="mainMenu" class="screen hidden">
+    <div class="topbar">
+      <div class="profile">
+        <div class="avatar" id="avatarBtn">🤠</div>
+        <div>
+          <div id="menuLevel">Lv. 24</div>
+          <div class="xpbar"><div id="xpFill" style="width:45%"></div></div>
+        </div>
+      </div>
+      <div class="currency">
+        <span class="coin">🪙</span><span id="coinCount">12,450</span><button class="plus" id="coinPlus">+</button>
+        <span class="gem">💎</span><span id="gemCount">360</span><button class="plus" id="gemPlus">+</button>
+        <button id="settingsBtn" class="icon-btn" title="Settings">⚙️</button>
+      </div>
+    </div>
+
+    <div class="logo-big">WILD<br><span>FRONTIER</span><small>ZOMBIE APOCALYPSE</small></div>
+
+    <nav class="side-menu">
+      <button class="side-btn active" id="playBtn"><span class="ic">🎯</span>PLAY</button>
+      <button class="side-btn" id="weaponsBtn"><span class="ic">🔫</span>WEAPONS</button>
+      <button class="side-btn" id="inventoryBtn"><span class="ic">🎒</span>CHARACTER</button>
+      <button class="side-btn" id="mapBtn"><span class="ic">📍</span>MAP</button>
+      <button class="side-btn" id="achieveBtn"><span class="ic">🏆</span>ACHIEVEMENTS</button>
+      <button class="side-btn" id="multiBtn"><span class="ic">👥</span>MULTIPLAYER</button>
+    </nav>
+
+    <div class="mission-card">
+      <span class="warn">!</span>
+      <div><b>Main Mission</b><br><span id="missionText">Kill 50 Zombies (0 / 50)</span></div>
+    </div>
+
+    <div class="menu-actions">
+      <button id="continueBtn" class="ghost-btn">CONTINUE LV. <span id="continueLv">1</span></button>
+      <button id="startGameBtn" class="start-btn">START GAME ▶</button>
+    </div>
+
+    <div class="menu-footer">
+      <button id="exitBtn">EXIT</button>
+      <span id="saveInfo"></span>
+      <span class="build">build 1.0 · WebGL</span>
+    </div>
+  </div>
+
+  <!-- ===================== LEVEL SELECT ===================== -->
+  <div id="levelScreen" class="screen hidden panel-screen">
+    <h2>SELECT MISSION</h2>
+    <p class="sub">20-level campaign · progress saves automatically · works fully offline</p>
+    <div id="levelGrid" class="level-grid"></div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== WEAPONS ===================== -->
+  <div id="weaponsScreen" class="screen hidden panel-screen">
+    <h2>ARSENAL</h2>
+    <p class="sub">Unlock with coins, then upgrade for +25% damage</p>
+    <div class="card-list" id="weaponList"></div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== CHARACTER / INVENTORY ===================== -->
+  <div id="inventoryScreen" class="screen hidden panel-screen">
+    <h2>THE HUNTER</h2>
+    <p class="sub">Your survivor — hat, shades, tattered duster, lever rifle</p>
+    <div class="char-wrap">
+      <img id="charPortrait" src="assets/hero-reference.png" alt="Hunter character reference">
+      <div class="card-list" id="inventoryList"></div>
+    </div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== MAP ===================== -->
+  <div id="mapScreen" class="screen hidden panel-screen">
+    <h2>WORLD MAP</h2>
+    <p class="sub">City → Forest → Military Base → Lab → Hospital → Industrial Zone</p>
+    <div class="card-list" id="mapList"></div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== ACHIEVEMENTS ===================== -->
+  <div id="achieveScreen" class="screen hidden panel-screen">
+    <h2>ACHIEVEMENTS</h2>
+    <p class="sub">Progress is stored locally and survives app restarts</p>
+    <div class="card-list" id="achieveList"></div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== MULTIPLAYER ENTRY ===================== -->
+  <div id="multiScreen" class="screen hidden panel-screen">
+    <h2>ONLINE CO-OP</h2>
+    <p class="sub">Authoritative server (<code>server.js</code>) · real players only · no bots</p>
+    <label>Server URL <input id="mpServerUrl" placeholder="ws://localhost:8080" autocomplete="off"></label>
+    <label>Username <input id="mpName" maxlength="16" placeholder="Hunter" autocomplete="off"></label>
+    <div class="row">
+      <button id="mpCreate">CREATE PRIVATE ROOM</button>
+      <button id="mpJoin" class="alt">JOIN WITH CODE</button>
+    </div>
+    <label>Room Code <input id="mpCode" maxlength="4" placeholder="AB12" autocomplete="off" style="text-transform:uppercase;letter-spacing:6px"></label>
+    <div id="mpStatus" class="status-box">Not connected.</div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== MULTIPLAYER LOBBY ===================== -->
+  <div id="mpLobbyScreen" class="screen hidden panel-screen">
+    <h2>MISSION LOBBY</h2>
+    <div class="room-code-box">ROOM CODE <strong id="mpRoomCode">----</strong></div>
+    <p class="sub">Share this code with friends — they join from MULTIPLAYER → JOIN WITH CODE</p>
+    <div class="card-list" id="mpPlayerList"></div>
+    <label id="mpLevelWrap">Mission
+      <select id="mpLevelSelect"></select>
+    </label>
+    <div class="row">
+      <button id="mpStart">START MISSION</button>
+      <button id="mpLeave" class="alt">LEAVE ROOM</button>
+    </div>
+    <div id="mpHint" class="status-box">Waiting for players…</div>
+    <div id="mpHostNote" class="status-box hidden">Only the host can start the mission.</div>
+  </div>
+
+  <!-- ===================== SETTINGS ===================== -->
+  <div id="settingsScreen" class="screen hidden panel-screen">
+    <h2>SETTINGS</h2>
+    <label>Graphics preset
+      <select id="setGraphics">
+        <option>Low</option><option>Medium</option><option selected>High</option><option>Ultra</option>
+      </select>
+    </label>
+    <label>Music volume <input type="range" id="setMusic" min="0" max="100" value="55"></label>
+    <label>SFX volume <input type="range" id="setSfx" min="0" max="100" value="85"></label>
+    <label>Ambience volume <input type="range" id="setAmb" min="0" max="100" value="60"></label>
+    <label>Camera distance (3rd person) <input type="range" id="setDist" min="2" max="8" step="0.5" value="4.5"></label>
+    <label>Difficulty
+      <select id="setDiff"><option>Easy</option><option selected>Normal</option><option>Hard</option></select>
+    </label>
+    <label class="inline"><input type="checkbox" id="setInvert"> Invert Y look</label>
+    <label class="inline"><input type="checkbox" id="setAutoRes" checked> Dynamic resolution scaling</label>
+    <div class="controls-help">
+      <div><b>Desktop</b> — WASD move · mouse look · LMB shoot · RMB aim · Space jump · Shift sprint · Ctrl crouch · R reload · Q next weapon · 1-6 weapons · C/F camera · Esc pause</div>
+      <div><b>Touch</b> — left joystick move · drag screen to look · 🔥 shoot · 🎯 aim · ↻ reload · ⬆ jump · ⇄ weapon · ⬇ crouch · 🏃 sprint</div>
+    </div>
+    <button class="back-btn" data-back="mainMenu">← BACK</button>
+  </div>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-box">
+        <div id="hudLevel">LEVEL 1</div>
+        <div class="bar"><div id="hpFill"></div></div>
+        <div class="hud-line"><span id="hpText">100</span> HP <span id="armorText"></span></div>
+      </div>
+      <div class="hud-box center">
+        <div id="hudWave">WAVE 1</div>
+        <div id="hudRemaining">Zombies: 0</div>
+        <div id="hudObjective">Objective</div>
+      </div>
+      <div class="hud-box right">
+        <div>❤️ <span id="hudLives">3</span> &nbsp; 🪙 <span id="hudCoins">0</span></div>
+        <div id="hudWeapon">Pistol</div>
+        <div id="hudAmmo">12 / 12</div>
+      </div>
+    </div>
+
+    <div id="bossBar" class="hidden">
+      <div class="boss-label">FINAL BOSS <span id="bossPhase"></span></div>
+      <div class="bar boss"><div id="bossFill"></div></div>
+    </div>
+
+    <div id="damageVignette"></div>
+    <div id="crosshair">+</div>
+    <div id="hitMarker">✕</div>
+    <div id="reloadHint" class="hidden">RELOADING…</div>
+    <div id="toast"></div>
+
+    <button id="pauseBtn" class="hud-btn">⏸</button>
+    <button id="camBtn" class="hud-btn">🎥</button>
+    <div id="mpHud" class="hidden">ROOM <span id="mpHudCode">----</span> · <span id="mpHudScore">0</span> pts</div>
+  </div>
+
+  <!-- ===================== TOUCH CONTROLS ===================== -->
+  <div id="touchControls" class="hidden">
+    <div id="joystick"><div id="joyKnob"></div></div>
+    <div class="touch-btns">
+      <button id="btnSprint" class="tbtn small">🏃</button>
+      <button id="btnCrouch" class="tbtn small">⬇</button>
+      <button id="btnAim" class="tbtn">🎯</button>
+      <button id="btnReload" class="tbtn">↻</button>
+      <button id="btnJump" class="tbtn">⬆</button>
+      <button id="btnWeapon" class="tbtn">⇄</button>
+      <button id="btnShoot" class="tbtn big">🔥</button>
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE ===================== -->
+  <div id="pauseScreen" class="screen hidden panel-screen">
+    <h2>PAUSED</h2>
+    <p class="sub" id="pauseInfo"></p>
+    <div class="controls-help">
+      <div><b>Desktop</b> — WASD move · mouse look · LMB shoot · RMB aim · Space jump · Shift sprint · Ctrl crouch · R reload · Q next weapon · 1-6 weapons · C/F camera · Esc pause</div>
+      <div><b>Touch</b> — left joystick move · drag screen to look · 🔥 shoot · 🎯 aim · ↻ reload · ⬆ jump · ⇄ weapon · ⬇ crouch · 🏃 sprint</div>
+    </div>
+    <button id="resumeBtn">RESUME</button>
+    <button id="restartBtn" class="alt">RESTART MISSION</button>
+    <button id="quitBtn" class="alt">MAIN MENU</button>
+  </div>
+
+  <!-- ===================== GAME OVER ===================== -->
+  <div id="gameOverScreen" class="screen hidden panel-screen">
+    <h2 class="red">GAME OVER</h2>
+    <p class="sub">The horde got you. Your progress is saved.</p>
+    <p id="goStats"></p>
+    <button id="retryBtn">RETRY MISSION</button>
+    <button id="goMenuBtn" class="alt">MAIN MENU</button>
+  </div>
+
+  <!-- ===================== LEVEL COMPLETE ===================== -->
+  <div id="completeScreen" class="screen hidden panel-screen">
+    <h2>MISSION COMPLETE</h2>
+    <p id="completeStats"></p>
+    <button id="nextLevelBtn">NEXT MISSION ▶</button>
+    <button id="completeMenuBtn" class="alt">MAIN MENU</button>
+  </div>
+
+  <!-- ===================== VICTORY ===================== -->
+  <div id="victoryScreen" class="screen hidden panel-screen victory">
+    <h2>🏆 CAMPAIGN COMPLETE</h2>
+    <p class="sub">The Final Boss falls. Dawn breaks over the frontier — for now.</p>
+    <p id="victoryStats"></p>
+    <button id="victoryMenuBtn">MAIN MENU</button>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
