@@ -1,3 +1,7 @@
 node_modules/
 tests/.tmp/
 *.log
+www/
+android/
+dist/
+wf-release.keystore

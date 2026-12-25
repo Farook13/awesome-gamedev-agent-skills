@@ -1,0 +1,124 @@
+name: Android APK
+
+# Builds a real installable APK on GitHub's runners — no Android SDK needed on your machine.
+# Runs automatically on pushes that touch the game, or manually from the Actions tab.
+
+on:
+  push:
+    branches:
+      - 'arena/**'
+      - main
+    paths:
+      - 'wild-frontier/**'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Also build a signed release AAB (requires signing secrets)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        working-directory: wild-frontier
+        run: npm install --no-audit --no-fund
+
+      - name: Build web bundle
+        working-directory: wild-frontier
+        run: node scripts/make-www.mjs
+
+      - name: Add Capacitor Android platform
+        working-directory: wild-frontier
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Patch Android project (landscape, fullscreen, icons)
+        working-directory: wild-frontier
+        run: node scripts/patch-android.mjs
+
+      - name: Build debug APK
+        working-directory: wild-frontier/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        working-directory: wild-frontier
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist/wild-frontier-${{ github.sha }}.apk"
+          ls -lh dist
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wild-frontier-debug-apk
+          path: wild-frontier/dist/*.apk
+          retention-days: 30
+
+      # ---------- optional: signed release AAB for Play Store ----------
+      - name: Decode keystore
+        if: env.KEYSTORE_B64 != ''
+        working-directory: wild-frontier
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > wf-release.keystore
+          ls -l wf-release.keystore
+
+      - name: Build signed release AAB + APK
+        if: env.KEYSTORE_B64 != ''
+        working-directory: wild-frontier/android
+        run: |
+          ./gradlew bundleRelease assembleRelease --no-daemon --stacktrace \
+            -Pandroid.injected.signing.store.file="$PWD/../wf-release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASS"
+
+      - name: Collect release artifacts
+        if: env.KEYSTORE_B64 != ''
+        working-directory: wild-frontier
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/bundle/release/app-release.aab dist/ || true
+          cp android/app/build/outputs/apk/release/app-release.apk dist/ || true
+          ls -lh dist
+
+      - name: Upload AAB
+        if: env.KEYSTORE_B64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: wild-frontier-release-aab
+          path: |
+            wild-frontier/dist/*.aab
+            wild-frontier/dist/*-release.apk
+          retention-days: 30
