@@ -137,6 +137,7 @@ wild-frontier/
 ├── style.css           post-apocalyptic theme, responsive landscape layout
 ├── game.js             engine: world, AI, weapons, campaign, multiplayer client
 ├── src/gfx.js          PBR materials, IBL sky, post FX, particles, debris, haze, culling
+├── src/characters.js   jointed survivor/zombie rigs + first-person weapons (baked)
 ├── server.js           authoritative co-op server (rooms, simulation, anti-cheat)
 ├── vendor/             Three.js r160 (vendored → offline capable)
 ├── assets/             character reference art
@@ -164,4 +165,6 @@ honest note on what is Unreal-engine-only (Niagara, Chaos).
 
 - Not tested on two physical phones over a real network.
 - No APK/AAB in this repository (cannot be produced without the Android toolchain).
-- Graphics are stylized procedural models, not photoreal assets.
+- Models are procedural, but jointed (capsule limbs, two-segment arms/legs, jaws, baked
+  vertex-coloured joints): 16 draw calls for the survivor, 12–15 per zombie. Scanned
+  assets and a real skeleton are still out of scope — see `docs/VISUALS.md`.

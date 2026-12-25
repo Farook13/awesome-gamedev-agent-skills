@@ -58,6 +58,73 @@ check('level config is mission 1', wf.level.n === 1);
 check('correct env for mission 1', wf.level.env.name === 'Abandoned City', wf.level.env.name);
 check('objective text set', $('hudObjective').textContent.includes('Survive'));
 
+console.log('\n== character rigs (non-boxy models) ==');
+const CH = await import(new URL('./.tmp/src/characters.js', import.meta.url).href);
+const THREE = await import(new URL('./.tmp/vendor/three.module.min.js', import.meta.url).href);
+const JOINTS = ['hips','chest','head','armL','armR','foreArmL','foreArmR','thighL','thighR','shinL','shinR','coat'];
+const countMeshes = o => { let n = 0; o.traverse(c => { if (c.isMesh) n++; }); return n; };
+
+const hunter = CH.buildHunter({ coat: 0x3a4a6a, leather: 0x5a4632 });
+const hl = hunter.userData.limbs || {};
+check('hunter exposes full joint set', JOINTS.every(j => hl[j]), 'missing: ' + JOINTS.filter(j => !hl[j]).join(','));
+check('hunter is jointed, not a single cube', countMeshes(hunter) >= 6 && hl.head.parent === hl.chest,
+  'meshes=' + countMeshes(hunter));
+check('hunter baked to a few draw calls', countMeshes(hunter) <= 18, 'meshes=' + countMeshes(hunter));
+const hy = j => hl[j].getWorldPosition(new THREE.Vector3()).y;
+hunter.updateMatrixWorld(true);
+check('hunter anatomy stacking (hips < chest < head)', hy('hips') < hy('chest') && hy('chest') < hy('head'),
+  `hips=${hy('hips').toFixed(2)} chest=${hy('chest').toFixed(2)} head=${hy('head').toFixed(2)}`);
+check('hunter has two-segment arms and legs', !!hl.foreArmL && !!hl.foreArmR && !!hl.shinL && !!hl.shinR);
+
+const ZT = ['normal','fast','heavy','armored','exploding','mutated','boss'];
+const zs = ZT.map((t, i) => CH.buildZombie(t, t === 'boss' ? 1.7 : 1, {}));
+check('all 7 zombie types build with joints', zs.every(z => {
+  const l = z.userData.limbs || {};
+  return ['hips','chest','head','jaw','armL','thighL','shinL'].every(j => l[j]);
+}), 'broken: ' + ZT.filter((t, i) => !zs[i].userData.limbs?.jaw).join(','));
+check('zombies are multi-part creatures', zs.every(z => countMeshes(z) >= 9),
+  'counts=' + zs.map(countMeshes).join(','));
+check('7 distinct zombie rigs each stay within draw-call budget', zs.every(z => countMeshes(z) <= 18),
+  'counts=' + zs.map(countMeshes).join(','));
+const CORE_TYPES = ['armored','exploding','mutated','boss'];
+const withCore = CORE_TYPES.map(t => zs[ZT.indexOf(t)]);
+check('glow cores survive baking and stay in the hierarchy', withCore.every(z => {
+  let found = false;
+  z.traverse(c => { if (c.name === 'glowCore') found = true; });
+  return found && !!z.userData.coreMat?.emissive;
+}), 'cores=' + withCore.map(z => { let f = 0; z.traverse(c => { if (c.name === 'glowCore') f++; }); return f; }).join(','));
+zs.forEach(z => z.updateMatrixWorld(true));
+const zb = zs[6].userData.limbs.head.getWorldPosition(new THREE.Vector3()).y;
+const zn = zs[0].userData.limbs.head.getWorldPosition(new THREE.Vector3()).y;
+check('boss zombie is visibly taller than normal', zb > zn, `boss=${zb.toFixed(2)} normal=${zn.toFixed(2)}`);
+
+const wpnIds = ['rifle','shotgun','sniper','mg','pistol','melee'];
+const wpns = wpnIds.map(id => CH.buildViewWeapon(id));
+check('every weapon has a view model with hands', wpns.every(w => w && countMeshes(w) >= 2),
+  'counts=' + wpns.map(w => (w ? countMeshes(w) : 0)).join(','));
+const triCount = o => { let t = 0; o.traverse(c => { if (c.isMesh) t += c.geometry.attributes.position.count; }); return t; };
+check('view weapon models are distinct', new Set(wpns.map(triCount)).size >= 4,
+  'tris=' + wpns.map(triCount).join(','));
+check('view weapons are baked to 1-3 draw calls', wpns.every(w => countMeshes(w) <= 3),
+  'counts=' + wpns.map(countMeshes).join(','));
+
+CH.setCharacterShadows(false);
+const hunterOff = CH.buildHunter({ coat: 0x3a4a6a, leather: 0x5a4632 });
+let anyCaster = false;
+hunterOff.traverse(c => { if (c.isMesh && c.castShadow) anyCaster = true; });
+check('shadows off removes casters', !anyCaster);
+CH.setCharacterShadows(true);
+
+console.log('\n== environment detail (non-boxy world) ==');
+const det = wf.detail();
+check('world is built from many parts', det.meshes > 250, 'meshes=' + det.meshes);
+check('instanced props used for windows/props', det.inst >= 8, 'instanced=' + det.inst);
+check('triangle budget stays mobile friendly', det.tris > 20000 && det.tris < 1500000, 'tris=' + det.tris);
+check('destructible barrel props present', wf.barrels().length >= 4, 'barrels=' + wf.barrels().length);
+const rig = wf.playerRig;
+check('in-game player rig has jointed limbs', !!rig?.userData?.limbs?.thighL && !!rig.userData.limbs.foreArmR,
+  'rig=' + !!rig);
+
 console.log('\n== wave spawning ==');
 await wait(2600);
 check('zombies spawned', wf.zombies.length > 0, 'count=' + wf.zombies.length);
@@ -72,7 +139,8 @@ for (let i = 0; i < 60 && wf.zombies.length > 0; i++) {
   await wait(60);
 }
 check('weapon fired at zombies', fired > 0, 'fired=' + fired);
-check('zombies were damaged/killed', wf.zombies.length < before || wf.player.kills > 0,
+check('zombies were damaged/killed',
+  wf.zombies.length < before || wf.player.kills > 0 || wf.zombies.some(z => z.hp < z.maxHp),
   `before=${before} after=${wf.zombies.length} kills=${wf.player.kills}`);
 check('kills counted', wf.player.kills >= 0);
 

@@ -38,14 +38,50 @@ to 0.62 and climbs back when frames recover.
 - Instancing replaced ~400 individual meshes with 5 draw calls' worth of geometry.
 - Particle pools are pre-allocated ring buffers — no per-frame allocation.
 
-## What still looks "game", not "photoreal"
+## Round 2 — characters and environment (`src/characters.js`)
 
-- Characters and zombies are built from primitives (capsules, boxes, cones). PBR
-  shading and normal maps help, but they are stylised low-poly silhouettes, not
-  rigged scanned humans.
-- No skeletal animation: limbs swing procedurally.
-- No real reflections of the scene in surfaces (no SSR/RT reflections) — only IBL
-  and the wet-road sheen layer.
+Everything below is procedural: no downloaded models, no CDN, still works offline.
 
-Closing that gap needs authored assets (or a photogrammetry library) plus a rig, which
-is art production, not code.
+### Characters are jointed rigs, not boxes
+
+| Rig | Built from | Joints that animate | Draw calls |
+|---|---|---|---|
+| Survivor (hunter) | capsules, lathed torso, torus collar, cones, spheres | hips, chest, head, 2× upper arm + forearm, 2× thigh + shin, coat | 16 |
+| Zombie ×7 archetypes | capsules, displaced spheres, tori (ribs), cones (claws/spines), jaw | hips, chest, head, jaw, 2× upper arm + forearm, 2× thigh + shin, glow core | 12–15 |
+| First-person weapon ×6 | cylinders, boxes with bevels, capsule grips, gloved hands | recoil group, muzzle light | 2 |
+
+- Falloff from a real skeleton was the "boxy" complaint: the old models were a stack of
+  boxes with no elbows or knees. Each rig now has **two-segment arms and legs**, a
+  separate jaw, a hunched chest for zombies, and a cloth skirt on the survivor.
+- Animation is shared across the player, campaign zombies, multiplayer remotes and the
+  menu hero: thigh/shin bend, elbow bend, chest counter-rotation, head bob, jaw chatter,
+  coat sway. Limb names are identical across every rig (`userData.limbs`).
+- **Geometry baking keeps it mobile-friendly.** After construction each joint's meshes
+  are merged (`BufferGeometryUtils.mergeGeometries`) into vertex-coloured
+  cloth/skin + metal buckets. That took a survivor from 39 draw calls to 16 and a zombie
+  from 27 to 12–15. Emissive parts (glow cores, eyes) are excluded from the merge so
+  they can still pulse at runtime.
+
+### The street is a place, not a row of crates
+
+- **Buildings**: storefront band, cornice, parapet, floor ledges, roof clutter (AC units,
+  water tanks, antennas), instanced window grids with a subset lit at night, collapsed
+  slabs and non-uniform rubble — replacing the old single-box facades.
+- **Street furniture**: raised sidewalks and curbs along the main street, 18 lamp posts
+  with emissive heads, litter bins, sandbag barricades at four chokepoints, utility poles
+  with sagging catenary wires.
+- **Vehicles**: wrecked cars with rounded hood/boot, slanted glass, four tyres with rims,
+  headlight/tail-light emissives, open doors on some.
+- **Nature**: trees now have trunks + branch layer + a two-tier canopy; rocks are
+  vertex-displaced icosahedra instead of dodecahedron chunks.
+
+### Honest limits that remain
+
+- No skinning/IK: limbs are separate meshes on a joint hierarchy, animated by code.
+- Faces are suggested (glasses, jaw, eye glow), not modelled.
+- Props (crates, barrels, sandbags) remain simple solids — the density and lighting
+  around them carries the look, not their topology.
+- No SSR/RT reflections — IBL plus the wet-sheen layer only.
+
+Closing the remaining gap needs authored or scanned art plus a real skeleton; the model
+and layout code can't produce those.
