@@ -1,0 +1,124 @@
+{
+  "items": [
+    {
+      "id": "scrap",
+      "displayName": "Scrap Metal",
+      "category": "resource",
+      "maxStack": 99,
+      "value": 5,
+      "description": "Salvaged metal for crafting and upgrades."
+    },
+    {
+      "id": "wood",
+      "displayName": "Wood",
+      "category": "resource",
+      "maxStack": 99,
+      "value": 3,
+      "description": "Sturdy wood for barricades and melee weapons."
+    },
+    {
+      "id": "cloth",
+      "displayName": "Cloth",
+      "category": "resource",
+      "maxStack": 99,
+      "value": 3,
+      "description": "Torn fabric used for bandages."
+    },
+    {
+      "id": "electronics",
+      "displayName": "Electronics",
+      "category": "resource",
+      "maxStack": 50,
+      "value": 15,
+      "description": "Circuit boards and batteries."
+    },
+    {
+      "id": "fuel",
+      "displayName": "Fuel Can",
+      "category": "resource",
+      "maxStack": 20,
+      "value": 20,
+      "description": "Fuel for vehicles (arcade: boosts speed)."
+    },
+    {
+      "id": "bandage",
+      "displayName": "Bandage",
+      "category": "medical",
+      "maxStack": 20,
+      "value": 10,
+      "description": "Heals 40 HP."
+    },
+    {
+      "id": "medkit",
+      "displayName": "Medkit",
+      "category": "medical",
+      "maxStack": 5,
+      "value": 40,
+      "description": "Heals 80 HP."
+    },
+    {
+      "id": "food",
+      "displayName": "Canned Food",
+      "category": "food",
+      "maxStack": 20,
+      "value": 8,
+      "description": "Heals 20 HP."
+    },
+    {
+      "id": "9mm",
+      "displayName": "9mm Rounds",
+      "category": "ammo",
+      "maxStack": 200,
+      "value": 2,
+      "description": "Pistol ammunition."
+    },
+    {
+      "id": "shells",
+      "displayName": "Shotgun Shells",
+      "category": "ammo",
+      "maxStack": 100,
+      "value": 4,
+      "description": "Shotgun ammunition."
+    },
+    {
+      "id": "rifle_ammo",
+      "displayName": "Rifle Rounds",
+      "category": "ammo",
+      "maxStack": 200,
+      "value": 3,
+      "description": "Rifle ammunition."
+    },
+    {
+      "id": "bolts",
+      "displayName": "Crossbow Bolts",
+      "category": "ammo",
+      "maxStack": 50,
+      "value": 5,
+      "description": "Crossbow bolts."
+    },
+    {
+      "id": "bat",
+      "displayName": "Baseball Bat",
+      "category": "tool",
+      "maxStack": 1,
+      "value": 30,
+      "description": "Melee weapon."
+    },
+    {
+      "id": "turret_kit",
+      "displayName": "Turret Kit",
+      "category": "tool",
+      "maxStack": 5,
+      "value": 60,
+      "description": "Builds an auto-turret."
+    },
+    {
+      "id": "barricade_kit",
+      "displayName": "Barricade Kit",
+      "category": "tool",
+      "maxStack": 10,
+      "value": 25,
+      "description": "Builds a barricade."
+    }
+  ]
+}

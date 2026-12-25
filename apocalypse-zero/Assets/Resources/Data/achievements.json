@@ -1,0 +1,60 @@
+{
+  "achievements": [
+    {
+      "id": "first_blood",
+      "displayName": "First Blood",
+      "description": "Kill your first zombie",
+      "trigger": "kills",
+      "targetValue": 1
+    },
+    {
+      "id": "slayer_100",
+      "displayName": "Zombie Slayer",
+      "description": "Kill 100 zombies",
+      "trigger": "kills",
+      "targetValue": 100
+    },
+    {
+      "id": "level_5",
+      "displayName": "Getting Stronger",
+      "description": "Reach level 5",
+      "trigger": "level",
+      "targetValue": 5
+    },
+    {
+      "id": "level_10",
+      "displayName": "Veteran",
+      "description": "Reach level 10",
+      "trigger": "level",
+      "targetValue": 10
+    },
+    {
+      "id": "mission_complete",
+      "displayName": "Mission Complete",
+      "description": "Complete a mission",
+      "trigger": "mission",
+      "targetValue": 1
+    },
+    {
+      "id": "district_first",
+      "displayName": "District Cleared",
+      "description": "Clear your first district",
+      "trigger": "districts",
+      "targetValue": 1
+    },
+    {
+      "id": "district_all",
+      "displayName": "City Liberator",
+      "description": "Clear all 12 districts",
+      "trigger": "districts",
+      "targetValue": 12
+    },
+    {
+      "id": "survivor_day3",
+      "displayName": "Still Alive",
+      "description": "Survive to day 3",
+      "trigger": "days",
+      "targetValue": 3
+    }
+  ]
+}

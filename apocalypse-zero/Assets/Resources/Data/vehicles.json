@@ -1,0 +1,31 @@
+{
+  "vehicles": [
+    {
+      "id": "sedan",
+      "displayName": "Sedan",
+      "maxSpeed": 18,
+      "acceleration": 10,
+      "turnRate": 70,
+      "health": 200,
+      "seats": 2
+    },
+    {
+      "id": "truck",
+      "displayName": "Pickup Truck",
+      "maxSpeed": 14,
+      "acceleration": 8,
+      "turnRate": 50,
+      "health": 350,
+      "seats": 2
+    },
+    {
+      "id": "bike",
+      "displayName": "Dirt Bike",
+      "maxSpeed": 24,
+      "acceleration": 14,
+      "turnRate": 90,
+      "health": 100,
+      "seats": 1
+    }
+  ]
+}
