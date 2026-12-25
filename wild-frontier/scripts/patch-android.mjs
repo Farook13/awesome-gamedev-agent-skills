@@ -52,4 +52,13 @@ if (fs.existsSync(iconSrc)) {
   }
 }
 
+// adaptive-icon background matches the artwork
+if (fs.existsSync(iconSrc)) {
+  fs.writeFileSync(
+    path.join(resDir, 'values/ic_launcher_background.xml'),
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0D0D12</color>\n</resources>\n'
+  );
+  console.log('icon → values/ic_launcher_background.xml');
+}
+
 console.log('Android project patched: landscape, fullscreen, cleartext, icons');
