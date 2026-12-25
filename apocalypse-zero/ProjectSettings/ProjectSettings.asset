@@ -13,6 +13,9 @@ PlayerSettings:
   AndroidMinSdkVersion: 24
   AndroidTargetSdkVersion: 34
   AndroidUseCustomKeystore: 0
+  AndroidTargetArchitectures: 2
+  AndroidBuildApkPerCpuArchitecture: 0
+  AndroidTargetDevices: 0
   scriptingBackend:
     Android: 1
   apiCompatibilityLevel: 3

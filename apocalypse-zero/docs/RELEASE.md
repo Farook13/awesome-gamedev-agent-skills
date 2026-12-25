@@ -14,7 +14,9 @@ played here. Everything below is the exact procedure.
 GUI:
 1. Unity 6000.3.30f1 with Android Build Support (SDK/NDK/OpenJDK).
 2. Open the project, run **Apocalypse Zero > Setup URP** once.
-3. **Apocalypse Zero > Build Android APK** → `Builds/APOCALYPSE_ZERO.apk`.
+3. (Optional) **Apocalypse Zero > Configure Android** — package id, min SDK 24,
+   ARM64 only, IL2CPP, landscape, Vulkan+GLES3. The APK menu runs it anyway.
+4. **Apocalypse Zero > Build Android APK** → `Builds/APOCALYPSE_ZERO.apk`.
 
 Headless:
 

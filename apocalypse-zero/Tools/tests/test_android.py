@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Checks that the project is configured as an Android game.
+
+Verifies project/player settings, packages, the editor build tooling and the
+mobile runtime layer (touch buttons, safe area, platform setup). Runs without
+Unity:  python3 Tools/tests/test_android.py
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+failures = []
+checks = 0
+
+
+def check(cond, msg):
+    global checks
+    checks += 1
+    if not cond:
+        failures.append(msg)
+
+
+def read(rel):
+    path = ROOT / rel
+    check(path.exists(), f"missing file: {rel}")
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+# ---- editor version + Unity 6 ----
+version = read("ProjectSettings/ProjectVersion.txt")
+check("6000." in version, "ProjectVersion.txt must target Unity 6000.x")
+
+# ---- required packages ----
+manifest = json.loads(read("Packages/manifest.json"))
+deps = manifest.get("dependencies", {})
+for pkg, why in (
+    ("com.unity.render-pipelines.universal", "URP rendering"),
+    ("com.unity.inputsystem", "Input System"),
+    ("com.unity.ai.navigation", "NavMesh surface/agents"),
+    ("com.unity.textmeshpro", "runtime UI text"),
+):
+    check(any(pkg in k for k in deps), f"manifest.json is missing {pkg} ({why})")
+
+# ---- player settings: Android target + identifiers ----
+ps = read("ProjectSettings/ProjectSettings.asset")
+check(re.search(r"m_DefaultBuildTarget:\s*13", ps),
+      "PlayerSettings must default to Android (BuildTarget 13)")
+check(re.search(r"Android:\s*com\.apocalypsezero\.game", ps),
+      "Android bundle identifier must be com.apocalypsezero.game")
+check(re.search(r"AndroidMinSdkVersion:\s*24", ps), "Android min SDK must be 24 (Android 7.0)")
+check(re.search(r"AndroidTargetArchitectures:\s*2", ps),
+      "Android target architectures must be ARM64 only (value 2)")
+check(re.search(r"activeInputHandler:\s*2", ps),
+      "activeInputHandler must be 2 (both) so legacy Input + touch work")
+check(re.search(r"scriptingBackend:\s*\n\s*Android:\s*1", ps),
+      "Android scripting backend must be IL2CPP (value 1)")
+
+# ---- editor tooling ----
+sb = read("Assets/Scripts/Editor/SceneBuilder.cs")
+check('MenuItem("Apocalypse Zero/Configure Android")' in sb,
+      "SceneBuilder must expose 'Apocalypse Zero/Configure Android'")
+check('MenuItem("Apocalypse Zero/Build Android APK")' in sb,
+      "SceneBuilder must expose 'Apocalypse Zero/Build Android APK'")
+check('MenuItem("Apocalypse Zero/Setup URP")' in sb, "SceneBuilder must expose 'Apocalypse Zero/Setup URP'")
+check("NamedBuildTarget.Android" in sb, "build tooling must use NamedBuildTarget.Android (Unity 6 API)")
+check("AndroidArchitecture.ARM64" in sb, "build tooling must enable ARM64")
+check("ScriptingImplementation.IL2CPP" in sb, "build tooling must select IL2CPP")
+check("AndroidSdkVersions.AndroidApiLevel24" in sb, "build tooling must set min SDK 24")
+check("UIOrientation.LandscapeLeft" in sb, "build tooling must lock landscape")
+check("GraphicsDeviceType.Vulkan" in sb and "GraphicsDeviceType.OpenGLES3" in sb,
+      "build tooling must request Vulkan + GLES3 graphics APIs")
+check(re.search(r"BuildAndroidAPK\(\)\s*\{[^}]*ConfigureAndroid\(\)", sb, re.S),
+      "BuildAndroidAPK must call ConfigureAndroid() first")
+check("BuildPipeline.BuildPlayer" in sb, "build tooling must export an APK")
+
+# ---- headless build script ----
+script = read("Tools/build_android.sh")
+check("ApocalypseZero.Editor.SceneBuilder.BuildAndroidAPK" in script,
+      "Tools/build_android.sh must call the real editor method")
+check("-executeMethod" in script and "-batchmode" in script,
+      "Tools/build_android.sh must run Unity in batch mode")
+
+# ---- mobile runtime layer ----
+mobile = read("Assets/Scripts/Core/MobilePlatform.cs")
+for needle, why in (
+    ("SleepTimeout.NeverSleep", "screen must not sleep mid-run"),
+    ("ScreenOrientation.AutoRotation", "landscape auto-rotation"),
+    ("autorotateToPortrait = false", "portrait must stay disabled"),
+    ("targetFrameRate", "frame cap"),
+    ("ScalableBufferManager.ResizeBuffers", "render scale for weak GPUs"),
+    ("Application.isMobilePlatform", "mobile detection"),
+):
+    check(needle in mobile, f"MobilePlatform.cs must handle {why} ({needle})")
+
+guard = read("Assets/Scripts/Core/PerformanceGuard.cs")
+check("lowFpsThreshold" in guard and "qualityLevel" in guard,
+      "PerformanceGuard must lower quality when FPS drops")
+
+bootstrap = read("Assets/Scripts/Core/Bootstrap.cs")
+check("AddComponent<MobilePlatform>()" in bootstrap, "Bootstrap must create MobilePlatform")
+check("AddComponent<PerformanceGuard>()" in bootstrap, "Bootstrap must create PerformanceGuard")
+
+# ---- safe area + touch UI ----
+safe = read("Assets/Scripts/UI/SafeAreaFitter.cs")
+check("Screen.safeArea" in safe, "SafeAreaFitter must use Screen.safeArea")
+ui_manager = read("Assets/Scripts/UI/UIManager.cs")
+check("AddComponent<SafeAreaFitter>()" in ui_manager, "UIManager must apply the safe area")
+check("ScaleWithScreenSize" in ui_manager, "UI canvas must scale with screen size")
+
+touch = read("Assets/Scripts/Player/TouchControls.cs")
+for button in ("FIRE", "JUMP", "RUN", "CROUCH", "USE", "BAG", "CRAFT", "BUILD", "PLACE"):
+    check(f'"{button}"' in touch, f"touch HUD must provide a {button} button for phones")
+check("ShowInventory" in touch and "ShowCrafting" in touch,
+      "touch HUD must open inventory and crafting")
+check("ToggleBuildMode" in touch and "PlaceSelected" in touch,
+      "touch HUD must drive base building")
+base = read("Assets/Scripts/World/BaseBuilding.cs")
+check("public void ToggleBuildMode()" in base and "public bool PlaceSelected()" in base,
+      "BaseBuilding must expose ToggleBuildMode/PlaceSelected for touch")
+
+# ---- launcher icon ----
+icon_path = ROOT / "Assets/Textures/AppIcon.png"
+check(icon_path.exists(), "missing launcher icon: Assets/Textures/AppIcon.png")
+if icon_path.exists():
+    raw = icon_path.read_bytes()
+    check(raw[:8] == b"\x89PNG\r\n\x1a\n", "launcher icon must be a PNG")
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        import struct as _struct
+        w, h = _struct.unpack(">II", raw[16:24])
+        check(w == h and w >= 512, f"launcher icon must be square and >= 512px (got {w}x{h})")
+    check(pathlib.Path(str(icon_path) + ".meta").exists(), "launcher icon needs a .meta file")
+
+# ---- docs + ignore rules ----
+guide = read("docs/ANDROID_GUIDE.md")
+for step in ("Configure Android", "Build Android APK", "adb install", "USB debugging", "AppIcon"):
+    check(step in guide, f"docs/ANDROID_GUIDE.md must cover '{step}'")
+ignore = read(".gitignore")
+check("Builds/" in ignore or "[Bb]uilds/" in ignore, ".gitignore must ignore build output")
+check("*.apk" in ignore, ".gitignore must ignore APKs")
+
+print(f"\n{checks - len(failures)}/{checks} Android checks passed")
+if failures:
+    print(f"\n{len(failures)} FAILURE(S):")
+    for f in failures:
+        print("  -", f)
+    sys.exit(1)
+print("OK: project is configured as an Android game")

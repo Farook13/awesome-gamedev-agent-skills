@@ -40,6 +40,7 @@ namespace ApocalypseZero.Core
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.Landscape;
             BuildManagers();
+            BuildPlatform();
             if (buildCityOnStart) BuildWorld();
             BuildPlayerAndAI();
             BuildUIAndAudio();
@@ -74,10 +75,20 @@ namespace ApocalypseZero.Core
             new GameObject("AudioManager").AddComponent<AudioManager>();
         }
 
+        void BuildPlatform()
+        {
+            // Frame cap / orientation / quality defaults / render scale on phones.
+            new GameObject("MobilePlatform").AddComponent<MobilePlatform>();
+            new GameObject("PerformanceGuard").AddComponent<PerformanceGuard>();
+        }
+
         void BuildWorld()
         {
             var city = new GameObject("CityGenerator").AddComponent<CityGenerator>();
             city.Seed = seed;
+            // Mobile budget: fewer buildings on phones, fewer still on low RAM.
+            if (MobilePlatform.IsMobile)
+                city.buildingsPerDistrict = SystemInfo.systemMemorySize < 3072 ? 6 : 8;
             city.Build();
             new GameObject("DayNightCycle").AddComponent<DayNightCycle>();
             new GameObject("WeatherSystem").AddComponent<WeatherSystem>();
@@ -102,6 +113,9 @@ namespace ApocalypseZero.Core
             player.transform.position = new Vector3(0f, 2f, 0f);
 
             var spawner = new GameObject("ZombieSpawner").AddComponent<ZombieSpawner>();
+            // 40 alive is fine on desktop; phones get a smaller crowd budget.
+            if (MobilePlatform.IsMobile)
+                spawner.maxAlive = SystemInfo.systemMemorySize < 3072 ? 22 : 30;
             spawner.BuildZombiePrefabs();
         }
 

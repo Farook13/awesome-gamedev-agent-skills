@@ -13,6 +13,8 @@ namespace ApocalypseZero.World
     {
         public enum Piece { Barricade, Spikes, Turret }
 
+        public static BaseBuilding Instance { get; private set; }
+
         public bool BuildMode { get; private set; }
         public Piece Selected => selected;
         public float placeDistance = 3f;
@@ -25,36 +27,49 @@ namespace ApocalypseZero.World
         Piece selected = Piece.Barricade;
         GameObject ghost;
 
+        void Awake() { Instance = this; }
+
+        void OnDestroy() { if (Instance == this) Instance = null; }
+
         void Update()
         {
             if (GameManager.Instance != null && (GameManager.Instance.IsPaused || GameManager.Instance.IsLobbyOpen)) return;
             if (PlayerController.Instance == null) return;
 
-            if (Input.GetKeyDown(KeyCode.B))
-            {
-                if (!BuildMode)
-                {
-                    BuildMode = true;
-                    Message("Build mode: " + selected + " (B cycle, G place, B again to exit)");
-                }
-                else
-                {
-                    selected = (Piece)(((int)selected + 1) % 3);
-                    Message("Build mode: " + selected);
-                }
-            }
+            if (Input.GetKeyDown(KeyCode.B)) ToggleBuildMode();
             if (Input.GetKeyDown(KeyCode.Escape) && BuildMode) BuildMode = false;
+            if (BuildMode && Input.GetKeyDown(KeyCode.G)) PlaceSelected();
+        }
 
-            if (BuildMode && Input.GetKeyDown(KeyCode.G))
+        /// <summary>Desktop: B key. Mobile: BUILD button. Cycles piece while active.</summary>
+        public void ToggleBuildMode()
+        {
+            if (!BuildMode)
             {
-                Vector3 pos = PlayerController.Instance.transform.position
-                              + PlayerController.Instance.transform.forward * placeDistance;
-                int cost = CostOf(selected);
-                if (Place(selected, pos))
-                    Message("Built " + selected + " (-" + cost + " scrap)");
-                else
-                    Message("Not enough scrap for " + selected + " (" + cost + " needed)");
+                BuildMode = true;
+                Message("Build mode: " + selected + " — tap BUILD to cycle, PLACE to build");
             }
+            else
+            {
+                selected = (Piece)(((int)selected + 1) % 3);
+                Message("Build mode: " + selected + " (" + CostOf(selected) + " scrap)");
+            }
+        }
+
+        /// <summary>Desktop: G key. Mobile: PLACE button.</summary>
+        public bool PlaceSelected()
+        {
+            if (PlayerController.Instance == null) return false;
+            Vector3 pos = PlayerController.Instance.transform.position
+                          + PlayerController.Instance.transform.forward * placeDistance;
+            int cost = CostOf(selected);
+            if (Place(selected, pos))
+            {
+                Message("Built " + selected + " (-" + cost + " scrap)");
+                return true;
+            }
+            Message("Not enough scrap for " + selected + " (" + cost + " needed)");
+            return false;
         }
 
         int CostOf(Piece piece) => piece == Piece.Barricade ? barricadeCost

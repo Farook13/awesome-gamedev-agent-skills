@@ -72,6 +72,23 @@ namespace ApocalypseZero.Core
             Debug.Log("[GameManager] Progress reset for a new game.");
         }
 
+        /// <summary>
+        /// Android can kill a backgrounded app at any moment. Autosave on pause
+        /// so a phone call or home-button press never costs a run.
+        /// </summary>
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) return;
+            if (IsLobbyOpen) return;
+            SaveSystem.Save(BuildSaveData(), true);
+            Debug.Log("[GameManager] Autosaved on app pause.");
+        }
+
+        void OnApplicationQuit()
+        {
+            if (!IsLobbyOpen) SaveSystem.Save(BuildSaveData(), true);
+        }
+
         float autosaveTimer;
 
         void Update()

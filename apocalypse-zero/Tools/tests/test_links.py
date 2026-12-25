@@ -40,7 +40,7 @@ ScriptableObject Coroutine WaitForSeconds WaitForEndOfFrame SerializeField Heade
 Range Tooltip HideInInspector RequireComponent CreateAssetMenu ContextMenu Mesh
 MeshCollider LineRenderer TrailRenderer NavMeshAgent NavMeshSurface NavMeshData
 NavMeshHit NavMesh UniversalRenderPipelineAsset SpaceAttribute ParticleSystemRenderer
-MaterialPropertyBlock Image RawImage Button CanvasScaler GraphicRaycaster EventTrigger Slider Toggle
+Vector2Int Vector3Int MaterialPropertyBlock Image RawImage Button CanvasScaler GraphicRaycaster EventTrigger Slider Toggle
 ScrollRect LayoutElement VerticalLayoutGroup HorizontalLayoutGroup GridLayoutGroup
 StandaloneInputModule InputSystemUIInputModule TouchInputModule
 """.split())

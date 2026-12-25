@@ -15,6 +15,10 @@ echo "== Save format =="
 python3 Tools/tests/test_save.py
 
 echo
+echo "== Android configuration =="
+python3 Tools/tests/test_android.py
+
+echo
 echo "== Cross-file references =="
 python3 Tools/tests/test_links.py
 

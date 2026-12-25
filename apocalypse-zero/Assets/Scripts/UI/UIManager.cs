@@ -41,15 +41,26 @@ namespace ApocalypseZero.UI
 
             EnsureEventSystem();
 
-            lobby = canvasObj.AddComponent<LobbyUI>();
-            hud = canvasObj.AddComponent<HUD>();
-            menu = canvasObj.AddComponent<MainMenuUI>();
-            inventory = canvasObj.AddComponent<InventoryUI>();
-            crafting = canvasObj.AddComponent<CraftingUI>();
-            settings = canvasObj.AddComponent<SettingsUI>();
-            pause = canvasObj.AddComponent<PauseMenuUI>();
-            workshop = canvasObj.AddComponent<WorkshopUI>();
-            skills = canvasObj.AddComponent<SkillsUI>();
+            // Everything lives inside a safe-area container so notches and
+            // rounded corners never cover the HUD or a button.
+            var safeObj = new GameObject("SafeAreaRoot");
+            safeObj.transform.SetParent(canvasObj.transform, false);
+            var safeRt = safeObj.AddComponent<RectTransform>();
+            safeRt.anchorMin = Vector2.zero;
+            safeRt.anchorMax = Vector2.one;
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+            safeObj.AddComponent<SafeAreaFitter>();
+
+            lobby = safeObj.AddComponent<LobbyUI>();
+            hud = safeObj.AddComponent<HUD>();
+            menu = safeObj.AddComponent<MainMenuUI>();
+            inventory = safeObj.AddComponent<InventoryUI>();
+            crafting = safeObj.AddComponent<CraftingUI>();
+            settings = safeObj.AddComponent<SettingsUI>();
+            pause = safeObj.AddComponent<PauseMenuUI>();
+            workshop = safeObj.AddComponent<WorkshopUI>();
+            skills = safeObj.AddComponent<SkillsUI>();
             HideAll();
         }
 

@@ -6,6 +6,9 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+#if UNITY_2021_2_OR_NEWER
+using UnityEditor.Build;   // NamedBuildTarget
+#endif
 using ApocalypseZero.Core;
 
 namespace ApocalypseZero.Editor
@@ -69,19 +72,59 @@ namespace ApocalypseZero.Editor
             Debug.Log("[SceneBuilder] URP pipeline created and assigned for all quality levels.");
         }
 
+        /// <summary>
+        /// One-click Android project configuration: switches the active build
+        /// target and applies every player setting the game needs. Safe to run
+        /// repeatedly; the APK builder calls it first.
+        /// </summary>
+        [MenuItem("Apocalypse Zero/Configure Android")]
+        public static void ConfigureAndroid()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                Debug.Log("[SceneBuilder] Switching active build target to Android…");
+                EditorUserBuildSettings.SwitchActiveBuildTarget(NamedBuildTarget.Android, BuildTarget.Android);
+            }
+
+            var android = NamedBuildTarget.Android;
+            PlayerSettings.SetApplicationIdentifier(android, "com.apocalypsezero.game");
+            PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.forceInternetPermission = false;
+
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.resizableWindow = false;
+
+            // Vulkan first, GLES3 as the fallback for older Adreno/Mali drivers.
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,
+                new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+
+            // Ship an APK (not an .aab) for direct installs, in release mode.
+            EditorUserBuildSettings.buildAppBundle = false;
+            EditorUserBuildSettings.development = false;
+            EditorUserBuildSettings.allowDebugging = false;
+
+            AssetDatabase.SaveAssets();
+            Debug.Log("[SceneBuilder] Android configured: com.apocalypsezero.game, minSdk 24, "
+                      + "target SDK automatic, ARM64 only, IL2CPP, landscape, Vulkan+GLES3.");
+        }
+
         [MenuItem("Apocalypse Zero/Build Android APK")]
         public static void BuildAndroidAPK()
         {
             Directory.CreateDirectory("Builds");
 
-            // NamedBuildTarget is the current API in Unity 6 (BuildTargetGroup is obsolete).
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.apocalypsezero.game");
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.allowedAutorotateToPortrait = false;
-            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            // Every Android setting the game needs, in one place.
+            ConfigureAndroid();
 
             if (!File.Exists(ScenePath)) BuildBootstrapScene();
 

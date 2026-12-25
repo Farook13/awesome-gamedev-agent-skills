@@ -1,5 +1,6 @@
 using UnityEngine;
 using ApocalypseZero.UI;
+using ApocalypseZero.World;
 
 namespace ApocalypseZero.Player
 {
@@ -21,6 +22,7 @@ namespace ApocalypseZero.Player
         Canvas canvas;
         RectTransform joystickBase;
         RectTransform joystickKnob;
+        RectTransform placeButton;
         int moveTouchId = -1;
         int lookTouchId = -1;
         Vector2 moveOrigin;
@@ -50,11 +52,24 @@ namespace ApocalypseZero.Player
             SetCircle(joystickBase, new Color(1f, 1f, 1f, 0.15f));
             SetCircle(joystickKnob, new Color(1f, 1f, 1f, 0.35f));
 
-            MakeButton("FireButton", "FIRE", new Vector2(110f, 110f), new Vector2(0.88f, 0.22f), (down) => FireHeld = down);
-            MakeButton("JumpButton", "JUMP", new Vector2(90f, 90f), new Vector2(0.76f, 0.12f), (down) => { if (down) JumpPressed = true; });
-            MakeButton("SprintButton", "RUN", new Vector2(90f, 90f), new Vector2(0.76f, 0.30f), (down) => SprintHeld = down);
-            MakeButton("CrouchButton", "CROUCH", new Vector2(90f, 90f), new Vector2(0.64f, 0.12f), (down) => CrouchHeld = down);
-            MakeButton("InteractButton", "USE", new Vector2(90f, 90f), new Vector2(0.64f, 0.30f), (down) => { if (down) InteractPressed = true; });
+            MakeButton("FireButton", "FIRE", new Vector2(120f, 120f), new Vector2(0.88f, 0.22f), (down) => FireHeld = down);
+            MakeButton("JumpButton", "JUMP", new Vector2(94f, 94f), new Vector2(0.76f, 0.12f), (down) => { if (down) JumpPressed = true; });
+            MakeButton("SprintButton", "RUN", new Vector2(94f, 94f), new Vector2(0.76f, 0.30f), (down) => SprintHeld = down);
+            MakeButton("CrouchButton", "CROUCH", new Vector2(94f, 94f), new Vector2(0.64f, 0.12f), (down) => CrouchHeld = down);
+            MakeButton("InteractButton", "USE", new Vector2(94f, 94f), new Vector2(0.64f, 0.30f), (down) => { if (down) InteractPressed = true; });
+
+            // Menus have no keyboard on a phone, so give them their own buttons.
+            MakeButton("BagButton", "BAG", new Vector2(80f, 80f), new Vector2(0.70f, 0.90f),
+                (down) => { if (down && UIManager.Instance != null) UIManager.Instance.ShowInventory(); });
+            MakeButton("CraftButton", "CRAFT", new Vector2(80f, 80f), new Vector2(0.78f, 0.90f),
+                (down) => { if (down && UIManager.Instance != null) UIManager.Instance.ShowCrafting(); });
+            MakeButton("BuildButton", "BUILD", new Vector2(86f, 80f), new Vector2(0.86f, 0.90f),
+                (down) => { if (down && BaseBuilding.Instance != null) BaseBuilding.Instance.ToggleBuildMode(); });
+
+            // PLACE only appears while build mode is on.
+            placeButton = MakeButton("PlaceButton", "PLACE", new Vector2(96f, 90f), new Vector2(0.92f, 0.72f),
+                (down) => { if (down && BaseBuilding.Instance != null) BaseBuilding.Instance.PlaceSelected(); });
+            placeButton.gameObject.SetActive(false);
         }
 
         RectTransform MakeRect(string name, Vector2 size, Vector2 posPx, Vector2 anchor)
@@ -75,7 +90,7 @@ namespace ApocalypseZero.Player
             img.color = c;
         }
 
-        void MakeButton(string name, string label, Vector2 size, Vector2 anchor, System.Action<bool> onChange)
+        RectTransform MakeButton(string name, string label, Vector2 size, Vector2 anchor, System.Action<bool> onChange)
         {
             var rt = MakeRect(name, size, new Vector2(0f, 0f), anchor);
             // Reposition relative to anchor properly.
@@ -102,6 +117,7 @@ namespace ApocalypseZero.Player
             var exit = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerExit };
             exit.callback.AddListener((_) => onChange(false));
             trigger.triggers.Add(down); trigger.triggers.Add(up); trigger.triggers.Add(exit);
+            return rt;
         }
 
         void Update()
@@ -110,6 +126,11 @@ namespace ApocalypseZero.Player
             // act on input while the world is paused.
             bool gameplay = UIManager.Instance != null && UIManager.Instance.CurrentScreen == "hud";
             if (canvas != null && canvas.enabled != gameplay) canvas.enabled = gameplay;
+
+            // PLACE is only meaningful in build mode.
+            bool building = BaseBuilding.Instance != null && BaseBuilding.Instance.BuildMode;
+            if (placeButton != null && placeButton.gameObject.activeSelf != building)
+                placeButton.gameObject.SetActive(building);
 
             LookDelta = Vector2.zero;
             if (JumpPressed) JumpPressed = false;

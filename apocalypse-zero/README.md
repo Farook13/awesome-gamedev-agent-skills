@@ -62,8 +62,15 @@ Player 1 (desktop):
 | Pause | Esc |
 
 On Android the on-screen joystick replaces WASD, drag-to-look replaces the
-mouse, and FIRE / JUMP / RUN / CROUCH / USE buttons sit on the right. A pause
-button is always in the top-right corner.
+mouse, and FIRE / JUMP / RUN / CROUCH / USE buttons sit on the right. The
+top-right row adds **BAG** (inventory), **CRAFT**, **BUILD** and — while build
+mode is on — **PLACE**; the pause button sits above them.
+
+The Android build is configurable in one click: **Apocalypse Zero > Configure
+Android** (package id, min SDK 24, ARM64, IL2CPP, landscape, Vulkan + GLES3).
+The game then caps at 60 FPS, scales the HUD into the device safe area, picks
+Low quality under 3 GB RAM, renders at 80 % resolution on weak GPUs and drops a
+quality tier if the frame rate stays under 40 FPS.
 
 Player 2 (local co-op, split-screen right half):
 
@@ -78,6 +85,23 @@ Player 2 (local co-op, split-screen right half):
 | Reload | ; |
 
 Player 2 has no mouse, so its camera trails the character's facing.
+
+## Android build (mobile-tuned)
+
+- **One-click config:** `Apocalypse Zero > Configure Android` → package
+  `com.apocalypsezero.game`, min SDK 24, ARM64 only, IL2CPP, landscape,
+  Vulkan + GLES3, APK output.
+- **Runtime:** 60 FPS cap, vsync off, screen kept awake, landscape
+  auto-rotation, HUD fitted to the device safe area.
+- **Adaptive:** Low quality under 3 GB RAM, 80 % internal render scale on weak
+  GPUs, one-tier quality drop if gameplay stays under 40 FPS, 6–8 buildings
+  per district and 22–30 concurrent zombies on phones.
+- **Touch-first UI:** joystick, drag-look, FIRE / JUMP / RUN / CROUCH / USE,
+  plus BAG / CRAFT / BUILD / PLACE and a pause button — nothing requires a
+  keyboard.
+- **Saves survive the OS:** autosave every 90 s, on app pause and on quit.
+- **Launcher icon:** `Assets/Textures/AppIcon.png` (assign it in
+  Player → Android → Icon, see the guide).
 
 ## Layout
 

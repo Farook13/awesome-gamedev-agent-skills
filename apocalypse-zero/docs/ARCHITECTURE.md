@@ -63,6 +63,19 @@ Netcode for GameObjects + a relay and is listed as future work in
 - `UIManager` owns a screen back-stack so Esc / the Android back button
   returns to whatever opened the current panel.
 
+## Android / mobile layer
+- `MobilePlatform` — frame cap, vsync off, never-sleep, landscape auto-rotation,
+  RAM-based quality default (fresh installs only) and `ScalableBufferManager`
+  render scaling on low-end GPUs.
+- `PerformanceGuard` — samples real gameplay FPS and lowers one quality tier
+  once if it stays under 40 FPS (never raises it back, so it cannot oscillate).
+- `SafeAreaFitter` — stretches the UI root to `Screen.safeArea` for notches.
+- `TouchControls` — joystick + drag-look + FIRE/JUMP/RUN/CROUCH/USE plus
+  BAG/CRAFT/BUILD/PLACE, hidden behind menus.
+- Editor: **Apocalypse Zero > Configure Android** applies package id, min/target
+  SDK, ARM64-only, IL2CPP, landscape, Vulkan+GLES3 and APK output; **Build
+  Android APK** runs it and then exports `Builds/APOCALYPSE_ZERO.apk`.
+
 ## Performance (Android)
 - Object pooling for zombies/projectiles; global alive cap (40).
 - Procedural textures (256px) instead of large imports; LOD via quality tiers.

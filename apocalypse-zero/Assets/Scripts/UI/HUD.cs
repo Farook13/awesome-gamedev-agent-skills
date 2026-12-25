@@ -60,15 +60,18 @@ namespace ApocalypseZero.UI
             var stats = PlayerStats.Instance;
             if (stats != null)
             {
-                xpLabel.text = "Lv " + stats.Level + "  XP " + stats.XP + "/" + stats.XPToNextLevel
-                               + (stats.SkillPoints > 0 ? "  [K] skills: " + stats.SkillPoints + " pt" : "");
+                string skillHint = stats.SkillPoints > 0
+                    ? (MobilePlatform.IsMobile ? "  skills: " + stats.SkillPoints + " pt" : "  [K] skills: " + stats.SkillPoints + " pt")
+                    : "";
+                xpLabel.text = "Lv " + stats.Level + "  XP " + stats.XP + "/" + stats.XPToNextLevel + skillHint;
                 xpLabel.color = stats.SkillPoints > 0 ? new Color(1f, 0.9f, 0.4f) : Color.white;
             }
             var weapon = PlayerController.Instance != null ? PlayerController.Instance.CurrentWeapon : null;
             if (weapon != null && weapon.Data != null)
+                string switchHint = MobilePlatform.IsMobile ? "" : "  [1-5]";
                 ammoLabel.text = weapon.Data.type == "melee"
-                    ? weapon.Data.displayName + "  [1-5 switch]"
-                    : weapon.Data.displayName + "  " + weapon.MagazineAmmo + " / " + weapon.ReserveAmmo + "  [1-5]";
+                    ? weapon.Data.displayName + switchHint
+                    : weapon.Data.displayName + "  " + weapon.MagazineAmmo + " / " + weapon.ReserveAmmo + switchHint;
             // Cached: a per-frame FindObjectOfType would allocate every frame.
             if (districtManager == null) districtManager = FindAnyObjectByType<ApocalypseZero.World.DistrictManager>();
             if (districtManager != null && districtManager.CurrentDistrictId != null)

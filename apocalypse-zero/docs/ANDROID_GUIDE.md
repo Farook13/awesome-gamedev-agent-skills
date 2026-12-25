@@ -80,7 +80,7 @@ locks break Unity imports).
 
 ---
 
-## 4. One-time project setup (two menu clicks)
+## 4. One-time project setup (three menu clicks)
 
 The menu bar now has an **Apocalypse Zero** menu.
 
@@ -92,8 +92,32 @@ The menu bar now has an **Apocalypse Zero** menu.
    Regenerates `Assets/Scenes/Bootstrap.unity` and registers it in Build
    Settings. The repo ships that scene, but regenerating guarantees a clean copy
    after a version change.
+3. **`Apocalypse Zero → Configure Android`**
+   Switches the active platform to Android and applies the whole mobile
+   configuration in one go:
+
+   | What it sets | Value |
+   |---|---|
+   | Package id | `com.apocalypsezero.game` |
+   | Min / target SDK | 24 / automatic (highest installed) |
+   | Architecture | **ARM64 only** (Play Store requirement) |
+   | Scripting backend | **IL2CPP** |
+   | Orientation | Landscape, both sides, portrait disabled |
+   | Graphics APIs | **Vulkan**, falling back to **OpenGLES3** |
+   | Output | APK (not .aab), release mode, no forced internet permission |
+
+   The APK build menu runs this automatically, so you only need it by hand if
+   you build through *File → Build Profiles*.
 
 You only do these once per checkout.
+
+### 4b. App icon (30 seconds, optional but makes it look like a real app)
+
+1. **Project Settings → Player → Android → Icon**.
+2. Set **Default Icon** (and the *Adaptive* background/foreground if offered) to
+   `Assets/Textures/AppIcon.png` (512×512, ships in the repo).
+3. The APK entry in the phone's launcher now shows the skull-Z icon instead of
+   the default Unity cube.
 
 ---
 
@@ -142,17 +166,18 @@ adb devices
 
 ## 7. Switch the build target and check settings
 
-1. **File → Build Profiles** (Unity 6; older UI: *File → Build Settings*) →
-   select **Android** → **Switch Platform**. First switch re-imports all assets
-   (~5–10 min).
+`Apocalypse Zero → Configure Android` (step 4) already switched the platform.
+If you skipped it: **File → Build Profiles** (Unity 6; older UI: *File → Build
+Settings*) → select **Android** → **Switch Platform**. The first switch
+re-imports all assets (~5–10 min).
 2. **Project Settings → Player → Android** — verify:
    | Setting | Value |
    |---|---|
    | Package name | `com.apocalypsezero.game` |
    | Minimum API level | **24** |
    | Target API level | **34** (or "Automatic (highest installed)") |
-   | Scripting backend | **IL2CPP** (set by the build menu) |
-   | Target architectures | ✅ **ARM64** (required for Play Store; ARMv7 optional) |
+   | Scripting backend | **IL2CPP** (set by Configure Android) |
+   | Target architectures | ✅ **ARM64** only |
    | Default orientation | **Landscape Left** |
    | Active input handling | **Both** (already set) |
 3. **Quick-test shortcut:** Project Settings → Player → *Other Settings* →
@@ -226,18 +251,35 @@ adb shell monkey -p com.apocalypsezero.game -c android.intent.category.LAUNCHER 
    | **FIRE** (bottom-right, big) | shoot (hold for automatic) |
    | **JUMP**, **RUN**, **CROUCH** | jump / sprint / crouch |
    | **USE** | loot container, enter/exit car, use workbench |
+   | **BAG** (top-right) | inventory: heal with bandages/food |
+   | **CRAFT** (top-right) | crafting: ammo, medkits, barricades, turret kits |
+   | **BUILD** (top-right) | build mode: tap to cycle barricade → spikes → turret |
+   | **PLACE** (appears in build mode) | build the selected piece in front of you |
    | **II** (top-right) | pause, save, skills, settings, lobby, quit |
    | **RESPAWN** (appears when you die) | respawn at the safehouse |
+   | **1–5** (Bluetooth keyboard) | pistol / bat / shotgun / rifle / crossbow |
 
 4. Zombies spawn around you within a few seconds — they are pooled and capped at
    40 alive, so framerate stays stable.
 5. **Pause → SAVE GAME** to save. Saves also autosave every 90 s of play and
    live in `Android/data/com.apocalypsezero.game/files/ApocalypseZero/`.
 
-**Performance tip:** if it feels heavy, open **Pause → SETTINGS → QUALITY:
-CYCLE** and pick **Low** (shadow distance 40 m, no pixel lights), then
-**SAVE SETTINGS**. Low is the difference between playable and not on older
-phones.
+**What the game does for you on a phone automatically**
+
+- Caps at 60 FPS, disables vsync, keeps the screen awake, locks landscape.
+- Picks **Low** quality on devices with under 3 GB RAM, otherwise **Medium** —
+  only on a fresh install, so your own choice is never overridden.
+- Renders at **80 % internal resolution** on low-end devices and upscales.
+- Watches the real frame rate during play and **drops one quality tier** if it
+  stays under 40 FPS (never raises it back, so it cannot oscillate).
+- Fits the HUD/buttons inside the **safe area**, so notches and rounded corners
+  do not cover them.
+- Adds touch buttons for everything a keyboard would do: BAG, CRAFT, BUILD,
+  PLACE (plus the pause menu for skills/settings/save).
+
+**Manual performance tip:** if it still feels heavy, open **Pause → SETTINGS →
+QUALITY: CYCLE** and pick **Low** (shadow distance 40 m, no pixel lights), then
+**SAVE SETTINGS**.
 
 ---
 
@@ -256,7 +298,7 @@ phones.
 | `App not installed` on the phone | Uninstall the old copy, free storage, or enable *Install via USB* (Xiaomi/Redmi). |
 | Game installs but shows a black screen | Almost always URP (§4) or a target-API/ARM64 mismatch. Check `adb logcat -s Unity`. |
 | Touch controls don't appear | They are added only on handhelds (`Application.isMobilePlatform`). In the Editor they don't show — that is expected. |
-| 15–25 FPS | Settings → QUALITY = Low, and close background apps. The city is ~120 buildings with runtime-generated textures. |
+| 15–25 FPS | Settings → QUALITY = Low, close background apps. The game also auto-drops a tier under 40 FPS and uses 80 % render scale on weak devices. |
 | Phone gets hot / throttles | Normal for a full 3D city on a mid-range phone; play 15–20 min sessions. |
 | All sound is silent | No `AudioListener` — the game adds one to the player camera; if you customised the scene, check that Camera has an AudioListener. |
 
