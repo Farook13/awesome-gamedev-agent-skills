@@ -354,8 +354,18 @@ export class PostFX {
     if (this.smaa) this.smaa.setSize(w, h);
   }
   render(dt) {
-    if (this.enabled && this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    if (this.enabled && this.composer) {
+      try {
+        this.composer.render(dt);
+        return;
+      } catch (err) {
+        // a GPU that rejects one pass must never take the whole game down
+        console.warn('Post-processing failed at runtime — switching to direct rendering:', err.message);
+        this.enabled = false;
+        this.composer = null;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
   }
   dispose() {
     try { this.composer?.dispose?.(); } catch {}
