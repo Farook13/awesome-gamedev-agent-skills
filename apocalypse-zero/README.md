@@ -26,8 +26,14 @@ scenes to break.
 
 ## Play on Android
 
-1. In Unity: **Apocalypse Zero > Build Android APK** (or File > Build Settings
-   > Android > Build).
+Step-by-step guide: **[`docs/ANDROID_GUIDE.md`](docs/ANDROID_GUIDE.md)**
+(Unity install → URP setup → Android platform → build → install → controls →
+troubleshooting).
+
+Short version:
+
+1. In Unity: **Apocalypse Zero > Build Android APK** (or File > Build Profiles
+   > Android > Build And Run).
 2. Install the APK on your phone (allow unknown sources) and play.
 
 > No APK ships in this repo. An APK only exists after you build it in Unity
