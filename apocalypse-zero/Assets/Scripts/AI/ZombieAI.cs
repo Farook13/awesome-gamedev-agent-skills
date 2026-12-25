@@ -60,6 +60,12 @@ namespace ApocalypseZero.AI
         const float Gravity = -20f;
         float verticalVelocity;
 
+        // Shared across every zombie: per-instance materials would cost a
+        // material each (2 per zombie x up to 40 alive) for no visual gain.
+        static Material sharedBodyMat;
+        static Material sharedEyeMat;
+        MaterialPropertyBlock tintBlock;
+
         void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
@@ -112,7 +118,14 @@ namespace ApocalypseZero.AI
             if (body != null)
             {
                 var rend = body.GetComponentInChildren<Renderer>();
-                if (rend != null && ColorUtility.TryParseHtmlString(d.tint, out var c)) rend.material.color = c;
+                if (rend != null && ColorUtility.TryParseHtmlString(d.tint, out var c))
+                {
+                    // Per-zombie tint without instantiating a material per zombie.
+                    if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
+                    tintBlock.SetColor("_BaseColor", c);   // URP Lit
+                    tintBlock.SetColor("_Color", c);       // Standard fallback
+                    rend.SetPropertyBlock(tintBlock);
+                }
             }
         }
 
@@ -120,8 +133,14 @@ namespace ApocalypseZero.AI
         {
             body = new GameObject("Body");
             body.transform.SetParent(transform, false);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            mat.color = new Color(0.4f, 0.5f, 0.35f);
+            if (sharedBodyMat == null)
+            {
+                sharedBodyMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                sharedBodyMat.color = new Color(0.4f, 0.5f, 0.35f);
+                sharedEyeMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+                sharedEyeMat.color = Color.red;
+            }
+            var mat = sharedBodyMat;
             var torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             torso.transform.SetParent(body.transform, false);
             torso.transform.localPosition = new Vector3(0f, 1.0f, 0f);
@@ -131,8 +150,7 @@ namespace ApocalypseZero.AI
             head.transform.SetParent(body.transform, false);
             head.transform.localPosition = new Vector3(0f, 1.65f, 0f);
             head.transform.localScale = new Vector3(0.34f, 0.38f, 0.34f);
-            var eyeMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
-            eyeMat.color = Color.red;
+            var eyeMat = sharedEyeMat;
             // Glowing eyes: two small unlit spheres.
             for (int i = -1; i <= 1; i += 2)
             {

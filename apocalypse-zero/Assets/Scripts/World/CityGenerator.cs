@@ -28,6 +28,13 @@ namespace ApocalypseZero.World
         Material roofMat;
         Material roadMat;
         Material groundMat;
+        Material ringMat;
+        Material shellMat;
+        Material poleMat;
+        Material lampMat;
+        Material barrierMat;
+        Material dumpsterMat;
+        Material markerMat;
 
         public IReadOnlyList<DistrictDataEntry> Districts => districtDefs;
 
@@ -117,6 +124,27 @@ namespace ApocalypseZero.World
             groundMat = new Material(shader);
             groundMat.mainTexture = groundTexture;
             groundMat.color = Color.white;
+
+            // One material per prop type instead of one per object: hundreds of
+            // identical materials cost draw calls and memory on mobile.
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            ringMat = new Material(unlit);
+            ringMat.color = new Color(0.2f, 0.8f, 0.4f, 0.25f);
+            ringMat.transparent = true;
+            markerMat = new Material(unlit);
+            markerMat.color = new Color(0.2f, 0.6f, 1f, 0.3f);
+            markerMat.transparent = true;
+            lampMat = new Material(unlit);
+            lampMat.color = new Color(1f, 0.9f, 0.6f);
+
+            shellMat = new Material(shader);
+            shellMat.color = new Color(0.55f, 0.52f, 0.48f);
+            poleMat = new Material(shader);
+            poleMat.color = Color.gray;
+            barrierMat = new Material(shader);
+            barrierMat.color = new Color(0.8f, 0.5f, 0.1f);
+            dumpsterMat = new Material(shader);
+            dumpsterMat.color = new Color(0.15f, 0.35f, 0.2f);
         }
 
         public void Build()
@@ -174,9 +202,6 @@ namespace ApocalypseZero.World
                 ring.transform.SetParent(districtObj.transform, false);
                 ring.transform.localPosition = new Vector3(0f, 0.05f, 0f);
                 ring.transform.localScale = new Vector3(d.radius * 2f, 0.1f, d.radius * 2f);
-                var ringMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
-                ringMat.color = new Color(0.2f, 0.8f, 0.4f, 0.25f);
-                ringMat.transparent = true;
                 ring.GetComponent<Renderer>().material = ringMat;
                 ring.GetComponent<Collider>().isTrigger = true;
 
@@ -275,9 +300,6 @@ namespace ApocalypseZero.World
             // Centre of the room: just in front of the building face.
             interior.transform.localPosition = new Vector3(0f, 0f, d / 2f + roomD / 2f);
 
-            var shellMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            shellMat.color = new Color(0.55f, 0.52f, 0.48f);
-
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.transform.SetParent(interior.transform, false);
             floor.transform.localPosition = new Vector3(0f, 0.1f, 0f);
@@ -344,15 +366,11 @@ namespace ApocalypseZero.World
             pole.transform.SetParent(parent, false);
             pole.transform.position = pos + Vector3.up * 2.5f;
             pole.transform.localScale = new Vector3(0.15f, 5f, 0.15f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            mat.color = Color.gray;
-            pole.GetComponent<Renderer>().material = mat;
+            pole.GetComponent<Renderer>().material = poleMat;
             var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             lamp.transform.SetParent(parent, false);
             lamp.transform.position = pos + Vector3.up * 5.1f;
             lamp.transform.localScale = Vector3.one * 0.4f;
-            var lampMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
-            lampMat.color = new Color(1f, 0.9f, 0.6f);
             lamp.GetComponent<Renderer>().material = lampMat;
         }
 
@@ -363,9 +381,7 @@ namespace ApocalypseZero.World
             b.transform.position = pos + Vector3.up * 0.5f;
             b.transform.localScale = new Vector3(2f, 1f, 0.4f);
             b.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            mat.color = new Color(0.8f, 0.5f, 0.1f);
-            b.GetComponent<Renderer>().material = mat;
+            b.GetComponent<Renderer>().material = barrierMat;
         }
 
         void BuildDumpster(Transform parent, Vector3 pos)
@@ -374,9 +390,7 @@ namespace ApocalypseZero.World
             d.transform.SetParent(parent, false);
             d.transform.position = pos + Vector3.up * 0.7f;
             d.transform.localScale = new Vector3(2.2f, 1.4f, 1.2f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-            mat.color = new Color(0.15f, 0.35f, 0.2f);
-            d.GetComponent<Renderer>().material = mat;
+            d.GetComponent<Renderer>().material = dumpsterMat;
         }
 
         void BuildVehicle(Vector3 pos)
@@ -405,10 +419,7 @@ namespace ApocalypseZero.World
             marker.transform.SetParent(safe.transform, false);
             marker.transform.localPosition = new Vector3(0f, 0.1f, 0f);
             marker.transform.localScale = new Vector3(8f, 0.2f, 8f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
-            mat.color = new Color(0.2f, 0.6f, 1f, 0.3f);
-            mat.transparent = true;
-            marker.GetComponent<Renderer>().material = mat;
+            marker.GetComponent<Renderer>().material = markerMat;
             marker.GetComponent<Collider>().isTrigger = true;
         }
 
