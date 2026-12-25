@@ -16,6 +16,11 @@ day/night + weather, and versioned saves.
 3. Menu: **Apocalypse Zero > Setup URP** (once).
 4. Open `Assets/Scenes/Bootstrap.unity` and press **Play**.
 
+> If the scene ever looks empty or fails to open (e.g. after a version
+> change), run **Apocalypse Zero > Build Bootstrap Scene** to regenerate it.
+> The game also self-boots from any scene via a runtime initializer, so a
+> blank scene still runs.
+
 The whole game is built at runtime by `Bootstrap.cs` — no hand-authored
 scenes to break.
 

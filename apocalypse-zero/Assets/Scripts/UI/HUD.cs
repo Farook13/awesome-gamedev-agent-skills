@@ -66,7 +66,9 @@ namespace ApocalypseZero.UI
             }
             var weapon = PlayerController.Instance != null ? PlayerController.Instance.CurrentWeapon : null;
             if (weapon != null && weapon.Data != null)
-                ammoLabel.text = weapon.Data.type == "melee" ? weapon.Data.displayName : weapon.MagazineAmmo + " / " + weapon.ReserveAmmo;
+                ammoLabel.text = weapon.Data.type == "melee"
+                    ? weapon.Data.displayName + "  [1-5 switch]"
+                    : weapon.Data.displayName + "  " + weapon.MagazineAmmo + " / " + weapon.ReserveAmmo + "  [1-5]";
             // Cached: a per-frame FindObjectOfType would allocate every frame.
             if (districtManager == null) districtManager = FindAnyObjectByType<ApocalypseZero.World.DistrictManager>();
             if (districtManager != null && districtManager.CurrentDistrictId != null)

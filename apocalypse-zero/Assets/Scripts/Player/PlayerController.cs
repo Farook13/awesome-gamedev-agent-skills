@@ -144,9 +144,28 @@ namespace ApocalypseZero.Player
                 body.transform.localRotation = Quaternion.Euler(Mathf.Sin(walkPhase) * 4f, 0f, 0f);
             }
 
+            if (playerIndex == 0) HandleWeaponSwitch();
             if (weapon != null && GetFireInput()) weapon.TryFire();
             if (GetReloadInput()) weapon.Reload();
             if (GetInteractInput()) TryInteract();
+        }
+
+        static readonly string[] WeaponSlots = { "pistol", "bat", "shotgun", "rifle", "crossbow" };
+
+        /// <summary>Keys 1-5 switch weapons; each keeps its own magazine.</summary>
+        void HandleWeaponSwitch()
+        {
+            if (weapon == null) return;
+            for (int i = 0; i < WeaponSlots.Length; i++)
+            {
+                if (!Input.GetKeyDown(KeyCode.Alpha1 + i)) continue;
+                string id = WeaponSlots[i];
+                if (weapon.Data != null && weapon.Data.id == id) return;
+                weapon.Equip(id);
+                if (UIManager.Instance != null && UIManager.Instance.HUD != null)
+                    UIManager.Instance.HUD.ShowMessage("Equipped " + weapon.Data.displayName);
+                return;
+            }
         }
 
         /// <summary>Crouching lowers the capsule so the player fits through gaps.</summary>

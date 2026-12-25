@@ -32,7 +32,11 @@ namespace ApocalypseZero.UI
             canvasObj.transform.SetParent(transform, false);
             var canvas = canvasObj.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
+            var scaler = canvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
+            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);   // designed for landscape phones
+            scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
             canvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
 
             EnsureEventSystem();
@@ -88,7 +92,11 @@ namespace ApocalypseZero.UI
             HideAll();
             lobby.gameObject.SetActive(true);
             SetScreen("lobby");
-            if (GameManager.Instance != null) GameManager.Instance.IsLobbyOpen = true;
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.IsLobbyOpen = true;
+                GameManager.Instance.SetPaused(false);
+            }
         }
 
         public void ShowHUD()
@@ -103,13 +111,18 @@ namespace ApocalypseZero.UI
             }
         }
 
-        public void ShowMenu() { HideAll(); menu.gameObject.SetActive(true); SetScreen("menu"); }
-        public void ShowInventory() { HideAll(); inventory.gameObject.SetActive(true); SetScreen("inventory"); }
-        public void ShowCrafting() { HideAll(); crafting.gameObject.SetActive(true); SetScreen("crafting"); }
-        public void ShowSettings() { HideAll(); settings.gameObject.SetActive(true); SetScreen("settings"); }
-        public void ShowPause() { HideAll(); pause.gameObject.SetActive(true); SetScreen("pause"); }
-        public void ShowWorkshop() { HideAll(); workshop.gameObject.SetActive(true); SetScreen("workshop"); }
-        public void ShowSkills() { HideAll(); skills.gameObject.SetActive(true); SetScreen("skills"); }
+        void PauseWorld()
+        {
+            if (GameManager.Instance != null) GameManager.Instance.SetPaused(true);
+        }
+
+        public void ShowMenu() { HideAll(); menu.gameObject.SetActive(true); SetScreen("menu"); PauseWorld(); }
+        public void ShowInventory() { HideAll(); inventory.gameObject.SetActive(true); SetScreen("inventory"); PauseWorld(); }
+        public void ShowCrafting() { HideAll(); crafting.gameObject.SetActive(true); SetScreen("crafting"); PauseWorld(); }
+        public void ShowSettings() { HideAll(); settings.gameObject.SetActive(true); SetScreen("settings"); PauseWorld(); }
+        public void ShowPause() { HideAll(); pause.gameObject.SetActive(true); SetScreen("pause"); PauseWorld(); }
+        public void ShowWorkshop() { HideAll(); workshop.gameObject.SetActive(true); SetScreen("workshop"); PauseWorld(); }
+        public void ShowSkills() { HideAll(); skills.gameObject.SetActive(true); SetScreen("skills"); PauseWorld(); }
         public void HideAllUI() => HideAll();
 
         /// <summary>Return to whatever opened the current panel (Esc / Android back).</summary>

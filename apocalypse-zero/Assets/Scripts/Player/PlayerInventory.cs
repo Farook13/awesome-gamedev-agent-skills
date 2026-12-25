@@ -33,7 +33,7 @@ namespace ApocalypseZero.Player
             AddItem("scrap", 10);
             AddItem("bandage", 2);
             AddItem("food", 1);
-            AddItem("9mm", 12);
+            AddItem("9mm", 36);
             AddItem("wood", 5);
         }
 

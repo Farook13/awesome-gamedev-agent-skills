@@ -27,8 +27,9 @@ namespace ApocalypseZero.World
             var main = rain.main;
             main.loop = true;
             main.playOnAwake = false;
-            main.startLifetime = 1f;
-            main.startSpeed = 18f;
+            main.startLifetime = 1.2f;
+            main.startSpeed = 1.5f;          // emitted slowly…
+            main.gravityModifier = 2.5f;     // …then gravity makes it fall
             main.maxParticles = 800;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = rain.emission;
@@ -37,7 +38,10 @@ namespace ApocalypseZero.World
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(60f, 1f, 60f);
             var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.material = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+            var rainShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                             ?? Shader.Find("Universal Render Pipeline/Unlit")
+                             ?? Shader.Find("Unlit/Color");
+            renderer.material = new Material(rainShader);
             renderer.material.color = new Color(0.6f, 0.7f, 0.9f, 0.5f);
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
             renderer.lengthScale = 0.5f;
@@ -45,6 +49,15 @@ namespace ApocalypseZero.World
 
         void Update()
         {
+            if (GameManager.Instance != null && (GameManager.Instance.IsPaused || GameManager.Instance.IsLobbyOpen)) return;
+
+            // Keep the rain volume over the player so it never "runs out".
+            if (rain != null && rain.gameObject.activeSelf)
+            {
+                var cam = Camera.main;
+                if (cam != null) rain.transform.position = cam.transform.position + Vector3.up * 18f;
+            }
+
             timer -= Time.deltaTime;
             if (timer <= 0f)
             {

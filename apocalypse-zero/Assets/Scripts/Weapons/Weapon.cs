@@ -17,7 +17,21 @@ namespace ApocalypseZero.Weapons
         public WeaponDataEntry Data;
         public int UpgradeLevel;
         public int MagazineAmmo;
-        public int ReserveAmmo;
+
+        // Reserve ammo lives in the inventory: shooting is only sustainable if
+        // you loot or craft ammunition, which is what the ammo items are for.
+        public int ReserveAmmo => AmmoInInventory;
+
+        public int AmmoInInventory
+        {
+            get
+            {
+                var inv = PlayerInventory.Instance;
+                if (inv == null || Data == null) return 0;
+                if (string.IsNullOrEmpty(Data.ammoType) || Data.ammoType == "none") return 0;
+                return inv.CountOf(Data.ammoType);
+            }
+        }
         public bool IsReloading { get; private set; }
 
         float nextFireTime;
@@ -26,6 +40,7 @@ namespace ApocalypseZero.Weapons
         float muzzleUntil;
         Material impactMaterial;
         readonly Dictionary<string, WeaponDataEntry> defs = new Dictionary<string, WeaponDataEntry>();
+        readonly Dictionary<string, int> magazines = new Dictionary<string, int>();
 
         void Awake()
         {
@@ -48,12 +63,17 @@ namespace ApocalypseZero.Weapons
         public void Equip(string weaponId)
         {
             if (!defs.TryGetValue(weaponId, out var d)) { Debug.LogWarning("[Weapon] Unknown weapon: " + weaponId); return; }
+            // Remember the magazine of the weapon we are leaving so switching
+            // back and forth is not a free reload.
+            if (Data != null) magazines[Data.id] = MagazineAmmo;
+
             Data = d;
-            MagazineAmmo = d.magazineSize;
-            ReserveAmmo = d.reserveAmmo;
+            MagazineAmmo = magazines.TryGetValue(d.id, out var stored) ? stored : d.magazineSize;
             IsReloading = false;
             Debug.Log("[Weapon] Equipped " + d.displayName);
         }
+
+        public bool HasDefinition(string weaponId) => defs.ContainsKey(weaponId);
 
         public float EffectiveDamage
         {
@@ -70,7 +90,12 @@ namespace ApocalypseZero.Weapons
         {
             if (Data == null || IsReloading) return;
             if (Time.time < nextFireTime) return;
-            if (Data.type != "melee" && MagazineAmmo <= 0) { Reload(); return; }
+            if (Data.type != "melee" && MagazineAmmo <= 0)
+            {
+                if (ReserveAmmo > 0) Reload();
+                else Notify("Out of " + Data.ammoType + " — loot or craft more");
+                return;
+            }
             nextFireTime = Time.time + 1f / Mathf.Max(0.1f, Data.fireRate);
             if (Data.type == "melee") MeleeAttack();
             else if (Data.type == "projectile") FireProjectile();
@@ -184,7 +209,8 @@ namespace ApocalypseZero.Weapons
         public void Reload()
         {
             if (Data == null || IsReloading || Data.type == "melee") return;
-            if (MagazineAmmo >= Data.magazineSize || ReserveAmmo <= 0) return;
+            if (MagazineAmmo >= Data.magazineSize) return;
+            if (ReserveAmmo <= 0) { Notify("No " + Data.ammoType + " left"); return; }
             IsReloading = true;
             reloadEndTime = Time.time + Data.reloadTime;
             StartCoroutine(ReloadRoutine());
@@ -194,15 +220,23 @@ namespace ApocalypseZero.Weapons
         {
             yield return new WaitForSeconds(Data.reloadTime);
             int need = Data.magazineSize - MagazineAmmo;
-            int take = Mathf.Min(need, ReserveAmmo);
+            int take = Mathf.Min(need, AmmoInInventory);
+            if (take > 0 && PlayerInventory.Instance != null)
+                PlayerInventory.Instance.RemoveItem(Data.ammoType, take);
             MagazineAmmo += take;
-            ReserveAmmo -= take;
             IsReloading = false;
         }
 
         public void AddAmmo(string ammoType, int count)
         {
-            if (Data != null && Data.ammoType == ammoType) ReserveAmmo += count;
+            if (PlayerInventory.Instance != null && !string.IsNullOrEmpty(ammoType) && ammoType != "none")
+                PlayerInventory.Instance.AddItem(ammoType, count);
+        }
+
+        static void Notify(string text)
+        {
+            if (ApocalypseZero.UI.UIManager.Instance != null && ApocalypseZero.UI.UIManager.Instance.HUD != null)
+                ApocalypseZero.UI.UIManager.Instance.HUD.ShowMessage(text);
         }
 
         public bool Upgrade()

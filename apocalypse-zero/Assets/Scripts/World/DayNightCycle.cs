@@ -50,7 +50,7 @@ namespace ApocalypseZero.World
             moon.intensity = Mathf.Lerp(0.3f, 0.05f, dayFactor);
             RenderSettings.ambientLight = Color.Lerp(new Color(0.08f, 0.1f, 0.16f), new Color(0.55f, 0.6f, 0.7f), dayFactor);
             RenderSettings.fogColor = Color.Lerp(new Color(0.05f, 0.06f, 0.1f), new Color(0.6f, 0.65f, 0.75f), dayFactor);
-            RenderSettings.fogDensity = Mathf.Lerp(0.012f, 0.004f, dayFactor);
+            // Fog density belongs to WeatherSystem so the two do not fight.
             aggressionMultiplier = IsNight ? nightAggression : 1f;
         }
     }
