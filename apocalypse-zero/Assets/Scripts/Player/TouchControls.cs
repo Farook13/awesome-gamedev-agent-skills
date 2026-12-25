@@ -1,4 +1,5 @@
 using UnityEngine;
+using ApocalypseZero.UI;
 
 namespace ApocalypseZero.Player
 {
@@ -62,7 +63,8 @@ namespace ApocalypseZero.Player
             go.transform.SetParent(canvas.transform, false);
             var rt = go.AddComponent<RectTransform>();
             rt.anchorMin = anchor; rt.anchorMax = anchor;
-            rt.position = new Vector3(posPx.x, posPx.y, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = posPx;     // pixel offset from the anchor
             rt.sizeDelta = size;
             return rt;
         }
@@ -104,8 +106,23 @@ namespace ApocalypseZero.Player
 
         void Update()
         {
+            // The touch HUD belongs to gameplay: hide it behind menus and never
+            // act on input while the world is paused.
+            bool gameplay = UIManager.Instance != null && UIManager.Instance.CurrentScreen == "hud";
+            if (canvas != null && canvas.enabled != gameplay) canvas.enabled = gameplay;
+
             LookDelta = Vector2.zero;
             if (JumpPressed) JumpPressed = false;
+            if (!gameplay)
+            {
+                InteractPressed = false;
+                MoveVector = Vector2.zero;
+                FireHeld = false;
+                SprintHeld = false;
+                CrouchHeld = false;
+                return;
+            }
+
             if (InteractPressed)
             {
                 var pc = GetComponent<PlayerController>();

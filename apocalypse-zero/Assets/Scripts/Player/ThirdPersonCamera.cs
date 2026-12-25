@@ -47,6 +47,10 @@ namespace ApocalypseZero.Player
                 cam.clearFlags = CameraClearFlags.Skybox;
             }
             cam.rect = viewport;
+
+            // An empty scene has no AudioListener, so every sound would be silent.
+            if (cam.GetComponent<AudioListener>() == null && Object.FindAnyObjectByType<AudioListener>() == null)
+                cam.gameObject.AddComponent<AudioListener>();
         }
 
         void BuildOwnCamera()

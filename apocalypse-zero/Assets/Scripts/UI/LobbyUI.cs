@@ -104,6 +104,14 @@ namespace ApocalypseZero.UI
             if (p1cam != null) p1cam.rect = new Rect(0f, 0f, 1f, 1f);
         }
 
+        void OnEnable()
+        {
+            // Returning to the lobby from a co-op run: drop player 2 and the
+            // split-screen viewport, otherwise a second camera keeps rendering.
+            DespawnSecondPlayer();
+            RefreshSaveInfo();
+        }
+
         void OnDisable() { RefreshSaveInfo(); }
 
         void Update()

@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -73,9 +74,10 @@ namespace ApocalypseZero.Editor
         {
             Directory.CreateDirectory("Builds");
 
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.apocalypsezero.game");
+            // NamedBuildTarget is the current API in Unity 6 (BuildTargetGroup is obsolete).
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.apocalypsezero.game");
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.allowedAutorotateToPortrait = false;
