@@ -1,5 +1,48 @@
 # Building for Android
 
+## Option 0 — let GitHub build it (nothing to install) ✅ **already working**
+
+A workflow in `.github/workflows/android-apk.yml` builds a real, signed-for-testing APK on
+GitHub's runners (JDK 17 + Android SDK 34 are preinstalled there) and publishes it as a
+GitHub Release asset.
+
+**Download the current build:**
+👉 https://github.com/Farook13/awesome-gamedev-agent-skills/releases
+
+Look for the latest `Wild Frontier — Android build apk-…` pre-release and take the `.apk`
+file (~6.4 MB).
+
+**Install on the phone**
+1. Download the `.apk` on the Android device (Chrome).
+2. Tap the download → Chrome may warn about unknown sources → *Settings → Install anyway*
+   (or *Allow from this source*).
+3. Open **Wild Frontier** from the app drawer. It launches landscape, fullscreen, and the
+   touch HUD appears automatically.
+
+**Trigger a new build**
+- Push any change under `wild-frontier/` (builds verify but don't publish), **or**
+- Commit with `[apk]` in the message, **or**
+- Actions tab → *Android APK* → **Run workflow** (checkbox for the release AAB).
+
+**Signing secrets for a Play-Store AAB** (optional, repo → Settings → Secrets → Actions):
+
+| Secret | Value |
+|---|---|
+| `KEYSTORE_BASE64` | `base64 -w0 wf-release.keystore` |
+| `KEYSTORE_PASSWORD` | keystore password |
+| `KEY_ALIAS` | `wildfrontier` |
+| `KEY_PASSWORD` | key password |
+
+With those set and "release" enabled, the workflow also produces
+`app-release.aab` (upload to Play Console) and a release-signed APK.
+
+What the build applies automatically (`scripts/patch-android.mjs`):
+`screenOrientation="sensorLandscape"`, `configChanges` (no restart on rotate),
+`hardwareAccelerated`, `usesCleartextTraffic` (LAN `ws://` co-op), fullscreen theme,
+`largeHeap`, and the generated launcher icons.
+
+---
+
 ## Option A — PWA (works today, no toolchain)
 
 1. Host the `wild-frontier` folder on any HTTPS static host

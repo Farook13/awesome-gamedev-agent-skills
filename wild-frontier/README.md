@@ -30,7 +30,8 @@ so the campaign runs fully offline.
 | Synthesized audio, separate music/SFX/ambience volumes | ✅ done | WebAudio, no asset files |
 | **Online co-op: authoritative server, rooms, room codes, lobby, snapshots, anti-cheat** | ✅ done & tested with 3 real WS clients | `tests/mp-test.mjs` — 30 assertions |
 | Multiplayer tested on two physical phones | ❌ **not done** | needs two devices + deployed server |
-| Android APK / AAB | ❌ **not built** | needs Unity/Android SDK, not available in this environment |
+| Android APK | ✅ **built & published** | GitHub Actions → Releases (6.4 MB, Capacitor, landscape, signed for testing) |
+| Android AAB for Play Store | ⚙️ pipeline ready | add 4 signing secrets, run the workflow with "release" |
 | Photoreal 3D art, rigged character animations | ❌ not done | models are procedural primitives inspired by the reference sheet |
 
 Full test output: `./tests/run-all.sh` → **53 single-player/UI assertions + 30 multiplayer assertions, 0 failures.**
@@ -90,7 +91,13 @@ multiplayer screen. See `docs/DEPLOY_MULTIPLAYER.md`.
 
 ## Android
 
-Two honest paths:
+### ✅ Already built — install it now
+👉 **https://github.com/Farook13/awesome-gamedev-agent-skills/releases** — download the newest
+`.apk` (~6.4 MB) on the phone, allow install from unknown sources, open **Wild Frontier**.
+Built by `.github/workflows/android-apk.yml` on GitHub runners (no local SDK needed); see
+`docs/BUILD_ANDROID.md`.
+
+Other paths:
 
 1. **Installable today (recommended, 5 minutes).** Serve the folder over HTTPS (Netlify,
    Vercel, GitHub Pages, any static host) and open it in Chrome on Android →
