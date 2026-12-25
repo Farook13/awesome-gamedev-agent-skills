@@ -19,6 +19,7 @@
     "@capacitor/core": "^6.2.0",
     "@capacitor/android": "^6.2.0",
     "jsdom": "^24.1.0",
-    "ws": "^8.17.0"
+    "ws": "^8.17.0",
+    "@napi-rs/canvas": "^0.1.65"
   }
 }

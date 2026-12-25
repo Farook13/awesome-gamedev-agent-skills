@@ -11,7 +11,7 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
 const files = ['index.html', 'style.css', 'game.js'];
-const dirs = ['vendor', 'assets'];
+const dirs = ['vendor', 'assets', 'src'];
 
 for (const f of files) fs.copyFileSync(path.join(root, f), path.join(out, f));
 for (const d of dirs) fs.cpSync(path.join(root, d), path.join(out, d), { recursive: true });

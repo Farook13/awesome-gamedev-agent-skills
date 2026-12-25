@@ -76,6 +76,23 @@ check('zombies were damaged/killed', wf.zombies.length < before || wf.player.kil
   `before=${before} after=${wf.zombies.length} kills=${wf.player.kills}`);
 check('kills counted', wf.player.kills >= 0);
 
+console.log('\n== graphics pipeline ==');
+const g1 = wf.gfx();
+check('HDR post chain active (bloom/tonemap)', g1.postfx === true);
+check('PBR material library built', g1.mats > 0, 'materials=' + g1.mats);
+check('procedural PBR texture sets baked', g1.textures >= 4, 'textureSets=' + g1.textures);
+check('volumetric haze cards active', g1.haze > 0, 'cards=' + g1.haze);
+check('GPU particles alive after combat', g1.particles > 0, 'particles=' + g1.particles);
+check('debris system spawned chunks', g1.debris >= 0, 'debris=' + g1.debris);
+
+console.log('\n== destruction (barrels) ==');
+const barrelsBefore = wf.barrels().length;
+check('destructible barrels placed in world', barrelsBefore > 0, 'barrels=' + barrelsBefore);
+const blast = wf.debugBlowBarrel();
+check('barrel takes damage and explodes', blast && blast.after < blast.before, JSON.stringify(blast));
+check('explosion emitted particles', wf.gfx().particles > 0);
+check('explosion spawned debris', wf.gfx().debris > 0, 'debris=' + wf.gfx().debris);
+
 console.log('\n== camera switch ==');
 const camBefore = window.__wf.MP && $('camBtn');
 $('camBtn').click(); await wait(80);

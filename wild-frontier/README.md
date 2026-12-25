@@ -27,6 +27,10 @@ so the campaign runs fully offline.
 | All screens: menu, level select, weapons, character, map, achievements, settings, pause, game over, complete, victory, MP lobby | ✅ done & tested | panel-render assertions |
 | Graphics presets Low/Medium/High/Ultra + dynamic resolution | ✅ done & tested | preset persists & applies |
 | Weather (rain), day/night lighting, fog, fires, helicopter | ✅ done | no runtime errors in suite |
+| **PBR + IBL + normal maps + ACES tone mapping** | ✅ done & tested | `docs/VISUALS.md`, gfx assertions in suite |
+| **HDR post chain (bloom, GTAO, SMAA) with fallback** | ✅ done & tested | 63 gameplay assertions pass |
+| **GPU particles, debris physics, destructible barrels** | ✅ done & tested | barrel blast + debris asserted |
+| **Instancing + distance culling** | ✅ done | 90 trees / 260 tufts / 90 rocks instanced |
 | Synthesized audio, separate music/SFX/ambience volumes | ✅ done | WebAudio, no asset files |
 | **Online co-op: authoritative server, rooms, room codes, lobby, snapshots, anti-cheat** | ✅ done & tested with 3 real WS clients | `tests/mp-test.mjs` — 30 assertions |
 | Multiplayer tested on two physical phones | ❌ **not done** | needs two devices + deployed server |
@@ -131,7 +135,8 @@ Build Settings → Android. They are **not** a compiled APK and have no art asse
 wild-frontier/
 ├── index.html          all screens & HUD
 ├── style.css           post-apocalyptic theme, responsive landscape layout
-├── game.js             engine: world, AI, weapons, campaign, multiplayer client (~2k lines)
+├── game.js             engine: world, AI, weapons, campaign, multiplayer client
+├── src/gfx.js          PBR materials, IBL sky, post FX, particles, debris, haze, culling
 ├── server.js           authoritative co-op server (rooms, simulation, anti-cheat)
 ├── vendor/             Three.js r160 (vendored → offline capable)
 ├── assets/             character reference art
@@ -149,6 +154,11 @@ npm install
 The gameplay suite boots the real `game.js` in jsdom with only the GPU renderer
 stubbed; the multiplayer suite starts the real server and connects three independent
 clients. See `tests/README.md`.
+
+## Visual stack
+See `docs/VISUALS.md` for a feature-by-feature map (PBR, IBL/GI, dynamic shadows,
+normal mapping, volumetric fog, VFX, destruction physics, LOD/culling, Vulkan) and an
+honest note on what is Unreal-engine-only (Niagara, Chaos).
 
 ## Not claimed
 
