@@ -75,6 +75,15 @@ jobs:
         working-directory: wild-frontier
         run: node scripts/patch-android.mjs
 
+      - name: Verify Android manifest
+        working-directory: wild-frontier
+        run: |
+          grep -q 'screenOrientation="sensorLandscape"' android/app/src/main/AndroidManifest.xml
+          grep -q 'usesCleartextTraffic="true"' android/app/src/main/AndroidManifest.xml
+          grep -q 'hardwareAccelerated="true"' android/app/src/main/AndroidManifest.xml
+          grep -q 'windowFullscreen' android/app/src/main/res/values/styles.xml
+          echo "manifest + theme verified: landscape, cleartext, hardware acceleration, fullscreen"
+
       - name: Build debug APK
         working-directory: wild-frontier/android
         run: |
@@ -94,6 +103,19 @@ jobs:
           name: wild-frontier-debug-apk
           path: wild-frontier/dist/*.apk
           retention-days: 30
+
+      - name: Publish installable APK to GitHub Releases
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" wild-frontier/dist/*.apk \
+            --title "Wild Frontier — Android build $TAG" \
+            --notes "Auto-built, debug-signed APK — installable on any Android 7+ device. Download on your phone, allow 'install from unknown sources', open it. Landscape; touch controls appear automatically. Online co-op needs server.js deployed (see docs/DEPLOY_MULTIPLAYER.md)." \
+            --prerelease
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "Download: https://github.com/${{ github.repository }}/releases/download/$TAG/$(basename wild-frontier/dist/*.apk)"
 
       # ---------- optional: signed release AAB for Play Store ----------
       - name: Decode keystore
