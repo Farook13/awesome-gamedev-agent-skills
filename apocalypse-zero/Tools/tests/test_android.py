@@ -90,6 +90,16 @@ if wf_path.exists():
     check("UNITY_EMAIL" in wf and "UNITY_PASSWORD" in wf,
           "a Personal licence needs UNITY_EMAIL + UNITY_PASSWORD, not just UNITY_LICENSE")
 
+# ---- phone-only licensing: the .alf must be producible by CI ----
+alf_path = ROOT.parent / ".github" / "workflows" / "unity-licence-file.yml"
+check(alf_path.exists(), "missing .github/workflows/unity-licence-file.yml (.alf for phone-only licensing)")
+if alf_path.exists():
+    alf = alf_path.read_text()
+    check("-createManualActivationFile" in alf,
+          "the .alf workflow must run the editor with -createManualActivationFile")
+    check("UNITY-alf" in alf, "the .alf workflow must publish the file as the UNITY-alf artifact")
+    check("unityci/editor" in alf, "the .alf must be requested inside the same image the APK build uses")
+
 # ---- the CI playbook must match reality, not an earlier guess ----
 ci_doc = read("docs/CI_APK.md")
 check("UNITY_EMAIL" in ci_doc,
