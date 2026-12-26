@@ -9,6 +9,11 @@ import { ITEMS, RECIPES, BUILDINGS, WEAPON_ORDER } from './items.js';
 import { INTRO, CHAPTER_TITLES, DIALOGUES, RECORDINGS, ENDINGS, QUESTS } from './story.js';
 import { World, setupLights, createSky, configureShadows } from './world.js';
 import { Creature, Sarah, Birds, RiverFish, Guardian, makeHumanMesh, animateHuman, addBlobShadow } from './creatures.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { SoundEngine } from './audio.js';
 import { ColliderGrid, stepActor, Projectiles, separation } from './physics.js';
 import { UI } from './ui.js';
@@ -67,6 +72,38 @@ try{
 const sound=new SoundEngine();
 const projectiles=new Projectiles(scene);
 const envMats=new Set(); // standard materials whose env-light intensity follows time of day
+// ---- Post-processing chain: Render -> SSAO (ambient occlusion) -> Output (ACES+sRGB) -> Grade.
+// HDR half-float MSAA target; SSAO runs at half resolution (quality: high only),
+// the grade pass (saturation/contrast/vignette) at medium+; low quality = direct render.
+let composer=null, ssaoPass=null, gradePass=null, postOn=false;
+function ssaoHalfSize(){ if(!ssaoPass) return; const prNow=renderer.getPixelRatio();
+  ssaoPass.setSize(Math.max(2,(innerWidth*prNow/2)|0), Math.max(2,(innerHeight*prNow/2)|0)); }
+try{
+  composer=new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:4}));
+  composer.setPixelRatio(Math.min(devicePixelRatio,2));
+  composer.setSize(innerWidth,innerHeight);
+  composer.addPass(new RenderPass(scene,camera));
+  ssaoPass=new SSAOPass(scene,camera,Math.max(2,innerWidth>>1),Math.max(2,innerHeight>>1));
+  ssaoPass.kernelRadius=0.85; ssaoPass.minDistance=0.08; ssaoPass.maxDistance=14;
+  ssaoPass.enabled=false;
+  composer.addPass(ssaoPass);
+  composer.addPass(new OutputPass());
+  gradePass=new ShaderPass({
+    uniforms:{ tDiffuse:{value:null}, uSat:{value:1.10}, uCon:{value:1.06}, uVig:{value:0.12} },
+    vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+    fragmentShader:`uniform sampler2D tDiffuse; uniform float uSat,uCon,uVig; varying vec2 vUv;
+      void main(){ vec4 c=texture2D(tDiffuse,vUv);
+        float l=dot(c.rgb,vec3(0.2126,0.7152,0.0722));
+        c.rgb=mix(vec3(l),c.rgb,uSat);
+        c.rgb=(c.rgb-0.5)*uCon+0.5;
+        float d=distance(vUv,vec2(0.5));
+        c.rgb*=1.0-uVig*smoothstep(0.42,0.95,d);
+        gl_FragColor=c; }`
+  });
+  composer.addPass(gradePass);
+  ssaoHalfSize();
+}catch(e){ console.warn('post-processing unavailable, direct rendering',e); composer=null; }
+function renderFrame(){ if(postOn&&composer) composer.render(); else renderer.render(scene,camera); }
 const ui=new UI(G, {
   onUseItem:useItem, onCraft:craftRecipe, onEquip:equipTool, onBuildSelect:startBuildMode,
   onToggleSound:toggleSound, onPause:pauseGame, onResume:resumeGame, onSave:(loud)=>{ saveGame(); if(loud)ui.toast('💾 Saved.'); },
@@ -177,7 +214,7 @@ sarah.mesh.position.copy(world.sarahSpot); sarah.mesh.rotation.y=2.4; sarah.mesh
 G.sarahPos=sarah.pos;
 const guardian=new Guardian(scene,0,-16);
 guardian.onPhase=(ph)=>{ /* set in boss section */ };
-window.__forgottenIsland={scene,camera,renderer,world,G,THREE,guardian,sarah,creatures}; // debug/testing handle
+window.__forgottenIsland={scene,camera,renderer,world,G,THREE,guardian,sarah,creatures,setQuality,postState:()=>({postOn,ssao:!!(ssaoPass&&ssaoPass.enabled)}),mist:()=>G.mistF||0}; // debug/testing handle
 const birds=new Birds(scene,14);
 const riverFish=new RiverFish(scene);
 
@@ -1080,6 +1117,9 @@ function setQuality(q){
   renderer.setPixelRatio(pr);
   configureShadows(lights.sun, q); // soft PCF shadows, resolution by quality
   renderer.shadowMap.enabled = true;
+  postOn=!!composer&&q!=='low';
+  if(ssaoPass) ssaoPass.enabled=(q==='high');
+  if(composer){ composer.setPixelRatio(pr); ssaoHalfSize(); }
 }
 
 // ---------------- save / load ----------------
@@ -1187,7 +1227,7 @@ function updateRain(dt,intensity){
 // ---------------- sky / sun / weather ----------------
 const C=(h)=>new THREE.Color(h);
 const PAL={
-  dayTop:C(0x2e7cd6), dayBot:C(0xbfe6f5), setTop:C(0x3a4a8a), setBot:C(0xff9a4a),
+  dayTop:C(0x2e7cd6), dayBot:C(0xa9d6f2), setTop:C(0x3a4a8a), setBot:C(0xff9a4a),
   nightTop:C(0x040714), nightBot:C(0x0b1c2e), stormTop:C(0x3d4754), stormBot:C(0x6b7885),
 };
 let lightningFlash=0;
@@ -1217,6 +1257,7 @@ function updateSky(dt,advance=true){
   sky.uniforms.uSunDir.value.copy(sunDir); sky.uniforms.uMoonDir.value.copy(moonDir);
   sky.uniforms.uNight.value=underground?1:nightF;
   sky.uniforms.uStorm.value=stormF;
+  sky.uniforms.uToScreen.value=postOn?0:1; // custom shaders self-convert only on the direct path
   sky.mesh.position.copy(camera.position);
   // lights
   const dayLight=clamp(e*2.4,0,1);
@@ -1225,6 +1266,7 @@ function updateSky(dt,advance=true){
     lights.fill.color.set(0x66aacc); lights.fill.intensity=0.10;
     lights.fill.position.set(G.playerPos.x,G.playerPos.y+40,G.playerPos.z); lights.fill.target.position.copy(G.playerPos); lights.fill.target.updateMatrixWorld();
     scene.fog.color.set(0x05080c); scene.fog.density=0.016;
+    G.mistF=0;
   } else {
     const useMoon=e<-0.03;
     const ld=useMoon?moonDir:sunDir;
@@ -1250,6 +1292,7 @@ function updateSky(dt,advance=true){
     let dens=0.0020+nightF*0.0012+stormF*0.006;
     if(G.region&&G.region.id==='dark') dens+=0.0014;
     scene.fog.density=dens;
+    G.mistF=clamp(1-Math.abs(e-0.03)*7,0,1)*(G.weather==='clear'?0.85:0.45)+nightF*0.16;
   }
   { const envI=underground?0.04:Math.max(0.06,0.13+dayLight*0.32-stormF*0.05);
     for(const m of envMats) m.envMapIntensity=envI; }
@@ -1262,6 +1305,8 @@ function updateSky(dt,advance=true){
     world.oceanUniforms.uSunDir.value.copy(e>-0.03?sunDir:moonDir);
     world.oceanUniforms.uNight.value=underground?1:nightF;
     world.oceanUniforms.uStorm.value=stormF;
+    if(world.oceanUniforms.uSkyCol) world.oceanUniforms.uSkyCol.value.copy(sky.uniforms.uBottom.value);
+    if(world.oceanUniforms.uToScreen) world.oceanUniforms.uToScreen.value=postOn?0:1;
   }
   const hh=Math.floor(hour), mm=Math.floor((hour-hh)*60);
   G.clockText=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
@@ -1513,8 +1558,8 @@ function loop(){
     G.hour=9.2;
     updateSky(dt,false);
     birds.update(dt,t,false);
-    world.update(dt,{playerPos:camera.position,sunDir:G.sunDir,storm:false});
-    renderer.render(scene,camera);
+    world.update(dt,{playerPos:camera.position,sunDir:G.sunDir,storm:false,mist:G.mistF||0});
+    renderFrame();
     return;
   }
   const frozen=paused||ui.panelOpen||ui.dlg.active||ui.cine.active||dead||!$('ending-screen').classList.contains('hidden');
@@ -1577,7 +1622,7 @@ function loop(){
   const rainI=G.weather==='storm'?1:G.weather==='rain'?0.55:0;
   updateRain(frozen?0:dt,rainI);
   updateCamera(dt,t,ui.cine.active);
-  world.update(frozen?dt*0.25:dt,{playerPos:G.playerPos,sunDir:G.sunDir,storm:G.weather==='storm'});
+  world.update(frozen?dt*0.25:dt,{playerPos:G.playerPos,sunDir:G.sunDir,storm:G.weather==='storm',mist:G.mistF||0});
   // HUD
   ui.updateHUD(G);
   ui.drawCompass(G);
@@ -1595,7 +1640,7 @@ function loop(){
   }
   // underwater tint
   $('water-overlay').style.opacity=(G.zone==='surface'&&playerState.swimming)?1:0;
-  renderer.render(scene,camera);
+  renderFrame();
 }
 function nearestHostile(fromPos,maxD){
   if(G.peaceful) return null;
@@ -1661,6 +1706,7 @@ function init(){
   addEventListener('resize',()=>{
     camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
+    if(composer){ composer.setSize(innerWidth,innerHeight); ssaoHalfSize(); }
   });
   loop();
 }

@@ -142,31 +142,35 @@ export function createSky(){
   const uniforms = {
     uTop:{value:new THREE.Color(0x2f7fd0)}, uBottom:{value:new THREE.Color(0xbfe6f5)},
     uSunDir:{value:new THREE.Vector3(0,1,0)}, uSunCol:{value:new THREE.Color(0xffdf9e)},
-    uMoonDir:{value:new THREE.Vector3(0,-1,0)}, uNight:{value:0}, uStorm:{value:0},
+    uMoonDir:{value:new THREE.Vector3(0,-1,0)}, uNight:{value:0}, uStorm:{value:0}, uToScreen:{value:0},
   };
   const mat = new THREE.ShaderMaterial({
     uniforms, side:THREE.BackSide, depthWrite:false, fog:false,
     vertexShader:`varying vec3 vDir; void main(){ vDir=normalize(position);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader:`
-      varying vec3 vDir; uniform vec3 uTop,uBottom,uSunDir,uSunCol,uMoonDir; uniform float uNight,uStorm;
+      varying vec3 vDir; uniform vec3 uTop,uBottom,uSunDir,uSunCol,uMoonDir; uniform float uNight,uStorm,uToScreen;
       float hash(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
+      vec3 acesF(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+      vec3 lin2srgb(vec3 c){ vec3 lo=c*12.92; vec3 hi=1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055; return mix(lo,hi,step(vec3(0.0031308),c)); }
+      vec3 toScreen(vec3 c){ return lin2srgb(acesF(c*1.12)); }
       void main(){
         vec3 d=normalize(vDir);
         float h=clamp(d.y,0.0,1.0);
-        vec3 col=mix(uBottom,uTop,pow(h,0.62));
+        vec3 col=mix(uBottom,uTop,pow(h,0.42));
         col=mix(col, vec3(0.32,0.36,0.42), uStorm*0.8);
         float s=max(dot(d,normalize(uSunDir)),0.0);
         col+=uSunCol*(pow(s,600.0)*3.0 + pow(s,18.0)*0.35)*(1.0-uStorm*0.92);
         col+=uSunCol*pow(s,3.0)*(1.0-h)*(1.0-uStorm*0.85)*0.30;
-        col=mix(col, uBottom*0.70, smoothstep(0.0,-0.28,d.y));
+        col=mix(col, uBottom*0.92, smoothstep(0.0,-0.28,d.y));
+        col=mix(col, uBottom*1.04, pow(1.0-h,7.0)*0.35*(1.0-uStorm*0.7));
         float m=max(dot(d,normalize(uMoonDir)),0.0);
         col+=vec3(0.75,0.82,0.95)*(pow(m,900.0)*1.6+pow(m,40.0)*0.10)*uNight;
         if(uNight>0.03 && d.y>0.0){
           vec3 cell=floor(d*220.0); float star=step(0.9985,hash(cell));
           col+=vec3(0.9)*star*uNight*smoothstep(0.02,0.25,d.y);
         }
-        gl_FragColor=vec4(col,1.0);
+        gl_FragColor=vec4(mix(col,toScreen(col),uToScreen),1.0);
       }`
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(850,32,18), mat);
@@ -238,14 +242,29 @@ export class World {
     const terrainNormal=heightToNormalTexture(noiseTex,2.2);
     const mat=new THREE.MeshStandardMaterial({ vertexColors:true, map:this.bakeTerrainAlbedo(), normalMap:terrainNormal, roughnessMap:noiseTex,
       normalScale:new THREE.Vector2(0.55,0.55), roughness:1 });
+    // Detail mapping: two repeating world-space noise octaves multiplied into the albedo
+    // within ~110 m of the camera (fades out to avoid shimmer) -> crisp ground up close.
+    const detailTex=makeTileableNoiseTexture({size:256,seed:777,octaves:4,base:0.5,amp:0.5,repeat:1});
+    mat.onBeforeCompile=(sh)=>{
+      sh.uniforms.uDetail={value:detailTex};
+      sh.vertexShader='varying vec2 vPosXZ;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n\tvPosXZ = position.xz;');
+      sh.fragmentShader=('uniform sampler2D uDetail;\nvarying vec2 vPosXZ;\n')+sh.fragmentShader.replace('#include <map_fragment>',
+      `#include <map_fragment>
+       float camd = length( vViewPosition );
+       float detFade = 1.0 - smoothstep( 30.0, 110.0, camd );
+       float det1 = texture2D( uDetail, vPosXZ * 0.32 ).r;
+       float det2 = texture2D( uDetail, vPosXZ * 0.075 ).g;
+       diffuseColor.rgb *= mix( 1.0, ( 0.80 + det1 * 0.40 ) * ( 0.88 + det2 * 0.24 ), detFade );`);
+    };
+    mat.customProgramCacheKey=()=>'terrain-detail';
     const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; m.name='terrain'; this.scene.add(m);
     this.terrain=m;
   }
 
-  // Painted 1024² ground albedo baked from the heightfield colour rules (sand/wet/grass/
+  // Painted 1536² ground albedo baked from the heightfield colour rules (sand/wet/grass/
   // forest/rock/river/dry patches/underwater tint) -> crisp per-pixel detail at any distance.
   bakeTerrainAlbedo(){
-    const N=1024, cv=document.createElement('canvas'); cv.width=cv.height=N;
+    const N=1536, cv=document.createElement('canvas'); cv.width=cv.height=N;
     const ctx=cv.getContext('2d'); const img=ctx.createImageData(N,N); const d=img.data;
     const cSand=new THREE.Color(0xe2c88f), cWet=new THREE.Color(0xb99a68), cGrass=new THREE.Color(0x5c993c),
           cForest=new THREE.Color(0x38652a), cRock=new THREE.Color(0x767062), cDark=new THREE.Color(0x2c3a26),
@@ -298,7 +317,7 @@ export class World {
 
   // ---------- ocean shader: waves + sun glint + shore foam ----------
   buildOcean(){
-    this.oceanUniforms={ uTime:{value:0}, uSunDir:{value:new THREE.Vector3(0,1,0)}, uNight:{value:0}, uStorm:{value:0}, uNoise:{value:makeTileableNoiseTexture({size:256,seed:77,octaves:4,base:0.5,amp:0.5,repeat:1})}, uLand:{value:landHeightTexture()} };
+    this.oceanUniforms={ uTime:{value:0}, uSunDir:{value:new THREE.Vector3(0,1,0)}, uNight:{value:0}, uStorm:{value:0}, uNoise:{value:makeTileableNoiseTexture({size:256,seed:77,octaves:4,base:0.5,amp:0.5,repeat:1})}, uLand:{value:landHeightTexture()}, uSkyCol:{value:new THREE.Color(0xbfe6f5)}, uToScreen:{value:0} };
     const mat=new THREE.ShaderMaterial({
       uniforms:this.oceanUniforms, transparent:true, fog:true,
       vertexShader:`
@@ -311,18 +330,22 @@ export class World {
           gl_Position=projectionMatrix*viewMatrix*wp;
         }`,
       fragmentShader:`
-        uniform float uTime,uNight,uStorm; uniform vec3 uSunDir; uniform sampler2D uNoise; uniform sampler2D uLand;
+        uniform float uTime,uNight,uStorm; uniform vec3 uSunDir; uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec3 uSkyCol; uniform float uToScreen;
         varying vec3 vW; varying float vElev;
+        vec3 acesF(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+      vec3 lin2srgb(vec3 c){ vec3 lo=c*12.92; vec3 hi=1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055; return mix(lo,hi,step(vec3(0.0031308),c)); }
+      vec3 toScreen(vec3 c){ return lin2srgb(acesF(c*1.12)); }
         void main(){
           vec3 V=normalize(cameraPosition-vW);
           float fres=pow(1.0-max(V.y,0.0),2.0);
-          vec3 deep=vec3(0.015,0.22,0.38), shal=vec3(0.13,0.62,0.66);
+          vec3 deep=vec3(0.004,0.11,0.24), shal=vec3(0.035,0.38,0.44);
           float th=texture2D(uLand, vW.xz/460.0+0.5).g*55.0-10.0;
           float depth=-th;
           float shore=1.0-smoothstep(0.5,3.4,depth);
           vec3 col=mix(deep,shal,shore*0.85+fres*0.18);
           col=mix(col,col*0.45,uNight*0.75);
-          col=mix(col,vec3(0.16,0.22,0.26),uStorm*0.6);
+          col=mix(col,vec3(0.05,0.09,0.12),uStorm*0.6);
+          col=mix(col,uSkyCol,pow(fres,1.6)*0.34*(1.0-uNight*0.45));
           vec3 N=normalize(vec3(sin(uTime*0.9+vW.x*0.16)*0.05,1.0,sin(uTime*0.7+vW.z*0.14)*0.05));
           // two scrolling procedural-noise layers break up the specular (semi-realistic water)
           float wn1=texture2D(uNoise, vW.xz*0.030+vec2(uTime*0.016,uTime*0.011)).r;
@@ -337,7 +360,7 @@ export class World {
           float foam=foamZone*smoothstep(0.45,0.85,fw);
           col=mix(col,vec3(0.96),clamp(foam,0.0,1.0)*0.85);
           float alpha=mix(0.66,0.97, clamp(smoothstep(0.05,2.6,depth)+fres*0.55,0.0,1.0));
-          gl_FragColor=vec4(col,alpha);
+          gl_FragColor=vec4(mix(col,toScreen(col),uToScreen),alpha);
         }`
     });
     // ShaderMaterial + scene fog needs fog uniforms merged; simpler: no fog on ocean.
@@ -482,11 +505,14 @@ export class World {
     pineList.forEach(p=>{ this.reg(p.x,p.z,0.5); this.harvestTrees.push({x:p.x,z:p.z,y:p.pos.y,type:'pine'}); });
 
     // rocks everywhere
+    const rockGeo=new THREE.DodecahedronGeometry(1.1,1);
+    { const rp=rockGeo.attributes.position; for(let i=0;i<rp.count;i++){ const x=rp.getX(i),y=rp.getY(i),z=rp.getZ(i);
+      const hh=Math.abs(Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453)%1; const sc=0.82+hh*0.36; rp.setXYZ(i,x*sc,y*sc,z*sc); } rockGeo.computeVertexNormals(); }
     const rockList=collect(320,(x,z,h)=>h>0.3&&slopeAt(x,z)>0.25).map(p=>({pos:new THREE.Vector3(p.x,p.h+0.2,p.z),scale:new THREE.Vector3(0.65+rng()*2.4,0.5+rng()*1.6,0.65+rng()*2.4),ry:rng()*6.28,x:p.x,z:p.z}));
-    blob(new THREE.DodecahedronGeometry(1.1,0), this.mats.rock, rockList);
+    blob(rockGeo, this.mats.rock, rockList);
     rockList.forEach(p=>{ if(p.scale.x>0.9) this.reg(p.x,p.z,p.scale.x*0.9); });
     const shoreRocks=collect(80,(x,z,h)=>h>0.15&&h<2.4&&slopeAt(x,z)<0.55).map(p=>({pos:new THREE.Vector3(p.x,p.h+0.15,p.z),scale:new THREE.Vector3(0.4+rng()*1.1,0.3+rng()*0.7,0.4+rng()*1.1),ry:rng()*6.28,x:p.x,z:p.z}));
-    blob(new THREE.DodecahedronGeometry(1.1,0), this.mats.rock, shoreRocks);
+    blob(rockGeo, this.mats.rock, shoreRocks);
     shoreRocks.forEach(p=>{ if(p.scale.x>0.8) this.reg(p.x,p.z,p.scale.x*0.8); });
     const driftGeo=new THREE.CylinderGeometry(0.12,0.2,3.4,7); driftGeo.rotateZ(Math.PI/2);
     { const pp=driftGeo.attributes.position; for(let i=0;i<pp.count;i++){ const t=(pp.getX(i)+1.7)/3.4; pp.setY(i,pp.getY(i)+Math.sin(t*Math.PI)*0.2); } driftGeo.computeVertexNormals(); }
@@ -854,6 +880,20 @@ export class World {
       g.position.set(Math.random()*700-350, 105+Math.random()*50, Math.random()*700-350);
       this.scene.add(g); this.clouds.push(g);
     }
+    // Low mist banks over valley/beach/forest edge (fake volumetric height-fog);
+    // opacity is driven by opts.mist from main.js (dawn/night humidity).
+    this.mists=[];
+    const mistTex=cloudSpriteTex();
+    const mistSpots=[[35,45],[18,18],[55,95],[72,78],[-58,-12],[-80,-35],[4,72]];
+    for(const [mx,mz] of mistSpots){
+      const mm=new THREE.MeshBasicMaterial({map:mistTex,color:0xe8f2fb,transparent:true,opacity:0,depthWrite:false});
+      const mg=new THREE.PlaneGeometry(85,30); mg.rotateX(-Math.PI/2);
+      const m1=new THREE.Mesh(mg,mm);
+      m1.position.set(mx,Math.max(groundHeight(mx,mz)+1.6,WATER_Y+2.0),mz);
+      m1.rotation.y=Math.random()*3.14; m1.renderOrder=5;
+      this.scene.add(m1);
+      this.mists.push({mesh:m1,mat:mm,cx:mx,base:0.15+Math.random()*0.12,phase:Math.random()*6.28,spin:(Math.random()-0.5)*0.02});
+    }
   }
   buildBeacon(){
     const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,46,14,1,true),
@@ -1043,6 +1083,9 @@ export class World {
     if(this.waterfallTex) this.waterfallTex.offset.y-=dt*1.4;
     const windBoost = opts.storm?2.4:1;
     for(const c of this.clouds){ c.position.x+=dt*(1.2*windBoost+opts.wind||0); if(c.position.x>420)c.position.x=-420; }
+    if(this.mists){ const mistF=(opts.mist!==undefined?opts.mist:0);
+      for(const m of this.mists){ m.mat.opacity=m.base*mistF*(0.75+0.25*Math.sin(this.time*0.13+m.phase));
+        m.mesh.rotation.y+=dt*m.spin; m.mesh.position.x=m.cx+Math.sin(this.time*0.021+m.phase)*7; } }
     if(this.fissureOpen&&this.fissureRing){ this.fissureRing.rotation.z+=dt*0.8; this.fissureRing.rotation.x=Math.sin(t*0.7)*0.25; }
     if(this.objectiveBeacon&&this.objectiveBeacon.visible){ this.objectiveBeacon.material.opacity=0.12+Math.sin(t*2.4)*0.05; this.objectiveBeacon.rotation.y+=dt*0.4; }
     // node respawn timers

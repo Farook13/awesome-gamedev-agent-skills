@@ -132,3 +132,21 @@ in the design doc's systems list is playable; post-ending free-roam continues in
 - **Terrain albedo is now a painted 1024² texture** baked per-pixel from the heightfield rules (wet sand → grass → forest floor, slope/altitude rock, dry sun patches, lush riverbanks, military dirt, volcanic basalt, underwater tint). Vertex colours now carry only the baked AO. Result: crisp mottled ground detail at every distance instead of 1.8 m colour cells.
 - **Trees rebuilt from scratch**: tapered bent trunks with 4–5 real branches and crowns of crossed leaf-cluster cards (360 painted leaves per card) wrapped around a dark inner core — no more single faceted blobs. Dark Forest uses the same template with gloomy tints. Palms, pines, rocks and grass also scaled up so the world feels grand instead of miniature.
 - **Full-resolution rendering** (pixel-ratio cap raised to 2 on touch devices too).
+
+
+## Renderer terms → what the game actually uses (WebGL reality check)
+- **Have**: PBR materials (colour+normal+roughness+AO map sets), ACES tone mapping in an HDR
+  half-float pipeline, image-based lighting from a PMREM sky reflection probe, baked AO maps +
+  terrain vertex AO, world-space **detail mapping** (two extra noise octaves blended near the
+  camera), heightfield terrain (real displaced geometry, sharper than displacement mapping),
+  foliage instancing, day/night + weather system, gradient sky atmosphere with sun disc/halo,
+  heightfield-driven ocean shallows/foam, PCF-soft shadows.
+- **Added in the post pass**: **SSAO** screen-space ambient occlusion (High quality, half-res),
+  MSAA HDR resolve, and a **colour-grade** pass (saturation/contrast/vignette) at Medium+.
+  Mist banks over the valley/beach act as fake volumetric height fog; fog density/colour are
+  driven by weather and time of day.
+- **Not possible in a browser WebGL game** (honest limits): ray/path tracing and Nanite-class
+  virtualized geometry don't exist in WebGL2 (even high-end web demos fake them); SSR is replaced
+  by fresnel sky reflections + IBL probes, GI by baked AO + IBL + SSAO; 4K/8K texture sets would
+  need hundreds of MB of VRAM and crash phones (the terrain instead uses a 1536² painted albedo +
+  shader detail octaves, which reads sharper than a static 4K map at distance).
