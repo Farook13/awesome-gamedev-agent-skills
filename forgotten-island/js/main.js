@@ -41,7 +41,7 @@ const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high
 renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.06;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 $('app').appendChild(renderer.domElement);
 
@@ -1239,7 +1239,7 @@ function updateSky(dt,advance=true){
     }
     lights.hemi.color.copy(_c2).lerp(C(0xffffff),0.35);
     lights.hemi.groundColor.set(0x445c33);
-    lights.hemi.intensity=0.24+dayLight*0.55-stormF*0.12+lightningFlash*0.8;
+    lights.hemi.intensity=0.22+dayLight*0.45-stormF*0.12+lightningFlash*0.8;
     lights.amb.color.copy(_c1); lights.amb.intensity=0.28;
     // bounce fill from the opposite sky/ocean
     lights.fill.position.copy(G.playerPos).addScaledVector(sunDir,-90); lights.fill.position.y+=35;
@@ -1247,11 +1247,11 @@ function updateSky(dt,advance=true){
     lights.fill.color.copy(_c2).lerp(C(0xffffff),0.3);
     lights.fill.intensity=(0.10+dayLight*0.30)*(1-stormF*0.5);
     scene.fog.color.copy(_c2);
-    let dens=0.0015+nightF*0.0011+stormF*0.006;
+    let dens=0.0020+nightF*0.0012+stormF*0.006;
     if(G.region&&G.region.id==='dark') dens+=0.0014;
     scene.fog.density=dens;
   }
-  { const envI=underground?0.04:Math.max(0.05,0.10+dayLight*0.30-stormF*0.05);
+  { const envI=underground?0.04:Math.max(0.06,0.13+dayLight*0.32-stormF*0.05);
     for(const m of envMats) m.envMapIntensity=envI; }
   if(sunGlow){
     sunGlow.position.copy(camera.position).addScaledVector(sunDir,720);

@@ -119,3 +119,10 @@ in the design doc's systems list is playable; post-ending free-roam continues in
 ## Live maps & ambient lighting (2026 update)
 - **Live minimap + world map**: fog-of-war over 12 m cells you haven't explored (saved with your game), live creature dots (red = hostile), heading cone, pulsing objective marker, coordinates and zone names; the big map redraws every 600 ms while open.
 - **Ambient/IBL lighting**: a PMREM environment baked from the sky dome lights all PBR materials; intensity follows the time of day. Hemisphere + ambient bounce fill, a counter-sun sky fill light, blob contact shadows under creatures/Sarah/the Guardian, a sun-glow sprite, two-layer noise-perturbed ocean specular, wind-swaying textured canopies, and a subtle cinematic colour-grade overlay.
+
+
+## Graphics pass — real shoreline & richer terrain
+- **Ocean**: a baked 256² terrain-height texture drives the water shader, so turquoise shallows and animated foam now hug the *actual* coastline (bays, headlands, river mouth) instead of perfect-screen rings; calmer vertex swell + softer sun glitter kills horizon banding.
+- **Terrain**: 240-segment mesh (≈58k verts) with a richer sand→grass→forest→rock palette, dry-grass sun patches, lush dark riverbanks, wet-sand waterline, and a 512px procedural detail map (repeat 150) with stronger normal + roughness variation.
+- **Vegetation**: alpha-tested crossed grass-blade cards (wind-swayed) instead of cones; twin offset canopy blobs on smoother detail-2 foliage with per-tree tint variation; bent twisted trunks in the Dark Forest; jittered 10-sided pines; new shoreline rocks and driftwood logs on the beaches.
+- **Sky/clouds**: warm horizon glow around the sun, below-horizon haze to melt the sea into the sky, and soft alpha sprite cumulus instead of faceted spheres. Exposure/hemisphere/IBL rebalanced so colours stay saturated instead of washing out.
