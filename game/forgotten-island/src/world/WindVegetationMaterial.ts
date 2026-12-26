@@ -19,6 +19,7 @@ uniform float windStrength;
 varying vec2 vUV;
 varying vec3 vNormal;
 varying float vHeightFactor;
+varying float vViewDepth;
 
 void main(void) {
     mat4 finalWorld = mat4(world0, world1, world2, world3);
@@ -33,6 +34,7 @@ void main(void) {
     vUV = uv;
     vNormal = normalize((finalWorld * vec4(normal, 0.0)).xyz);
     vHeightFactor = heightFactor;
+    vViewDepth = length((view * worldPos).xyz);
 }
 `;
 
@@ -46,6 +48,10 @@ uniform sampler2D diffuseSampler;
 uniform vec3 sunDirection;
 uniform vec3 sunColor;
 uniform vec3 ambientColor;
+uniform vec3 fogColor;
+uniform float fogDensity;
+
+varying float vViewDepth;
 
 void main(void) {
     vec3 n = normalize(vNormal);
@@ -53,6 +59,10 @@ void main(void) {
     vec4 texColor = texture2D(diffuseSampler, vUV);
     if (texColor.a < 0.3) discard;
     vec3 lit = texColor.rgb * (ambientColor + sunColor * ndl);
+    // Same exponential-squared haze the terrain uses, so palms do not pop
+    // against a fogged hillside in the distance.
+    float fogFactor = 1.0 - exp(-pow(vViewDepth * fogDensity, 2.0));
+    lit = mix(lit, fogColor, clamp(fogFactor, 0.0, 0.92));
     gl_FragColor = vec4(lit, 1.0);
 }
 `;
@@ -64,24 +74,36 @@ void main(void) {
  * single draw call can animate thousands of plants with per-plant phase
  * offsets (no two plants swaying perfectly in sync).
  */
-export function createWindVegetationMaterial(scene: Scene, name: string, diffuseTexture: Texture): ShaderMaterial {
+export function createWindVegetationMaterial(scene: Scene, name: string, diffuseTexture: Texture, windStrength = 0.12): ShaderMaterial {
     const mat = new ShaderMaterial(
         name,
         scene,
         { vertexSource, fragmentSource },
         {
             attributes: ["position", "normal", "uv", "world0", "world1", "world2", "world3", "phase"],
-            uniforms: ["view", "viewProjection", "time", "windStrength", "sunDirection", "sunColor", "ambientColor"],
+            uniforms: [
+                "view",
+                "viewProjection",
+                "time",
+                "windStrength",
+                "sunDirection",
+                "sunColor",
+                "ambientColor",
+                "fogColor",
+                "fogDensity",
+            ],
             samplers: ["diffuseSampler"],
             needAlphaBlending: false,
         }
     );
     mat.setTexture("diffuseSampler", diffuseTexture);
     mat.setFloat("time", 0);
-    mat.setFloat("windStrength", 0.12);
+    mat.setFloat("windStrength", windStrength);
     mat.setVector3("sunDirection", new Vector3(0, -1, 0));
     mat.setColor3("sunColor", new Color3(1, 1, 1));
     mat.setColor3("ambientColor", new Color3(0.4, 0.4, 0.4));
+    mat.setColor3("fogColor", new Color3(0.82, 0.78, 0.72));
+    mat.setFloat("fogDensity", 0.003);
     mat.backFaceCulling = false;
     return mat;
 }

@@ -33,7 +33,15 @@ export class EventBus<TEvents extends object> {
 
 /** Game-wide event map. Add new events here as systems are implemented. */
 export interface GameEvents {
-    "survival:changed": { health: number; hunger: number; thirst: number; energy: number; temperature: number };
+    "survival:changed": {
+        health: number;
+        hunger: number;
+        thirst: number;
+        energy: number;
+        temperature: number;
+        comfort: number;
+        hygiene: number;
+    };
     "survival:died": { cause: string };
     "inventory:changed": void;
     "inventory:itemAdded": { itemId: string; quantity: number };
@@ -42,6 +50,7 @@ export interface GameEvents {
     "crafting:crafted": { itemId: string; quantity: number };
     "building:placed": { pieceId: string };
     "mission:updated": { id: string; title: string; description: string };
+    "mission:objectives": { title: string; objectives: Array<{ id: string; label: string; progress: number; target: number; completed: boolean }> };
     "mission:completed": { id: string };
     "journal:unlocked": { id: string };
     "time:changed": { hour: number; dayCount: number };

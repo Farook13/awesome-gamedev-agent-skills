@@ -218,3 +218,191 @@ export function createWaterBumpTexture(scene: Scene, seed = 42): Texture {
         }
     });
 }
+
+/**
+ * Palm atlas: left half = trunk bark (opaque), right half = a feathered frond
+ * on a transparent background. The vegetation shader discards texels with
+ * alpha < 0.3, so the frond silhouette is cut out geometrically rather than
+ * being a flat green rectangle.
+ */
+export function createPalmAtlasTexture(scene: Scene): Texture {
+    const rand = new SeededRandom(77);
+    const w = 512;
+    const h = 512;
+    const dt = new DynamicTexture("palmAtlas", { width: w, height: h }, scene, true);
+    const ctx = dt.getContext() as CanvasRenderingContext2D;
+    ctx.clearRect(0, 0, w, h);
+
+    // --- Left half: bark ---
+    const barkGrad = ctx.createLinearGradient(0, 0, h / 2, 0);
+    barkGrad.addColorStop(0, "#6b5238");
+    barkGrad.addColorStop(0.5, "#8a6c4a");
+    barkGrad.addColorStop(1, "#5a452f");
+    ctx.fillStyle = barkGrad;
+    ctx.fillRect(0, 0, h / 2, h);
+    for (let i = 0; i < 140; i++) {
+        const y = rand.next() * h;
+        ctx.strokeStyle = i % 3 === 0 ? "#4a3722" : "#a08059";
+        ctx.globalAlpha = 0.35 + rand.next() * 0.4;
+        ctx.lineWidth = 1 + rand.next() * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(h * 0.15, y + (rand.next() - 0.5) * 12, h * 0.3, y + (rand.next() - 0.5) * 12, h / 2, y + (rand.next() - 0.5) * 20);
+        ctx.stroke();
+    }
+    // Ring scars where old fronds fell.
+    for (let i = 0; i < 9; i++) {
+        const y = (i / 9) * h + rand.next() * 10;
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = "#3f2d1b";
+        ctx.fillRect(0, y, h / 2, 2 + rand.next() * 3);
+        ctx.fillStyle = "#b08e63";
+        ctx.fillRect(0, y + 3, h / 2, 1.5);
+    }
+    ctx.globalAlpha = 1;
+
+    // --- Right half: feathered frond on transparency ---
+    const cx = w / 2 + w / 4;
+    const top = 8;
+    const bottom = h - 8;
+    ctx.save();
+    ctx.translate(cx, 0);
+    // Rachis
+    ctx.strokeStyle = "#6f7f3a";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, top);
+    ctx.lineTo(0, bottom);
+    ctx.stroke();
+
+    const leafletCount = 22;
+    for (let i = 0; i < leafletCount; i++) {
+        const t = i / (leafletCount - 1);
+        const y = top + 10 + t * (bottom - top - 20);
+        const length = 96 * (0.55 + Math.sin(Math.PI * t) * 0.75);
+        const droop = 6 + t * 22;
+        for (const side of [-1, 1]) {
+            const shade = i % 3;
+            const color = side < 0 ? (shade === 0 ? "#3c6b2b" : "#477b31") : shade === 0 ? "#356128" : "#4c8536";
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.quadraticCurveTo(side * length * 0.5, y - 8 + droop * 0.25, side * length, y - 2 + droop);
+            ctx.quadraticCurveTo(side * length * 0.55, y + 7 + droop * 0.35, 0, y + 6);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+    // Tip blades
+    ctx.strokeStyle = "#4c8536";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, bottom - 30);
+    ctx.lineTo(0, bottom + 4);
+    ctx.stroke();
+    ctx.restore();
+
+    dt.hasAlpha = true;
+    dt.update(false);
+    dt.wrapU = Texture.CLAMP_ADDRESSMODE;
+    dt.wrapV = Texture.CLAMP_ADDRESSMODE;
+    dt.anisotropicFilteringLevel = 4;
+    return dt;
+}
+
+/** Weathered planks with visible grain and knots. */
+export function createWoodPlankTexture(scene: Scene, seed = 91): Texture {
+    const rand = new SeededRandom(seed);
+    return makeCanvasTexture("woodPlankTex", scene, 512, (ctx, size) => {
+        ctx.fillStyle = "#8b6a45";
+        ctx.fillRect(0, 0, size, size);
+        const planks = 6;
+        for (let p = 0; p < planks; p++) {
+            const y = (p / planks) * size;
+            const shade = 0.82 + rand.next() * 0.32;
+            ctx.fillStyle = `rgba(${Math.round(150 * shade)}, ${Math.round(115 * shade)}, ${Math.round(74 * shade)}, 1)`;
+            ctx.fillRect(0, y + 2, size, size / planks - 4);
+            // grain
+            for (let g = 0; g < 26; g++) {
+                ctx.strokeStyle = rand.next() > 0.5 ? "rgba(70,48,28,0.35)" : "rgba(196,156,108,0.25)";
+                ctx.lineWidth = 0.8 + rand.next();
+                ctx.beginPath();
+                const gy = y + 4 + rand.next() * (size / planks - 8);
+                ctx.moveTo(0, gy);
+                ctx.bezierCurveTo(size * 0.3, gy + (rand.next() - 0.5) * 8, size * 0.6, gy + (rand.next() - 0.5) * 8, size, gy + (rand.next() - 0.5) * 6);
+                ctx.stroke();
+            }
+            // knots
+            if (rand.next() > 0.55) {
+                const kx = rand.next() * size;
+                const ky = y + size / planks / 2;
+                ctx.strokeStyle = "rgba(60,40,22,0.6)";
+                ctx.lineWidth = 1.5;
+                for (let r = 2; r < 9; r += 2.5) {
+                    ctx.beginPath();
+                    ctx.ellipse(kx, ky, r * 2, r, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+        }
+    });
+}
+
+/** Palm-thatch / dry grass roofing for the lean-to. */
+export function createThatchTexture(scene: Scene, seed = 93): Texture {
+    const rand = new SeededRandom(seed);
+    return makeCanvasTexture("thatchTex", scene, 512, (ctx, size) => {
+        ctx.fillStyle = "#9d8351";
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 2600; i++) {
+            const x = rand.next() * size;
+            const y = rand.next() * size;
+            const len = 8 + rand.next() * 26;
+            const angle = Math.PI / 2 + (rand.next() - 0.5) * 0.7;
+            ctx.strokeStyle = ["#7d6739", "#b59a63", "#6b572f", "#cdb27a"][Math.floor(rand.next() * 4)];
+            ctx.lineWidth = 0.8 + rand.next() * 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + Math.cos(angle) * 3, y + len);
+            ctx.stroke();
+        }
+    });
+}
+
+/** Salt-bleached driftwood / dead palm logs. */
+export function createDriftwoodTexture(scene: Scene, seed = 95): Texture {
+    const rand = new SeededRandom(seed);
+    return makeCanvasTexture("driftwoodTex", scene, 256, (ctx, size) => {
+        ctx.fillStyle = "#9c8f7c";
+        ctx.fillRect(0, 0, size, size);
+        for (let i = 0; i < 60; i++) {
+            const y = rand.next() * size;
+            ctx.strokeStyle = rand.next() > 0.5 ? "#7a6e5d" : "#b6ab98";
+            ctx.lineWidth = 0.8 + rand.next() * 2;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(size, y + (rand.next() - 0.5) * 14);
+            ctx.stroke();
+        }
+        speckle(ctx, size, rand, 300, ["#6b6153", "#c2b8a4"], [0.6, 2]);
+    });
+}
+
+/** Warm terracotta for the clay pots and water jars around the camp. */
+export function createClayTexture(scene: Scene, seed = 97): Texture {
+    const rand = new SeededRandom(seed);
+    return makeCanvasTexture("clayTex", scene, 256, (ctx, size) => {
+        ctx.fillStyle = "#a5643c";
+        ctx.fillRect(0, 0, size, size);
+        speckle(ctx, size, rand, 900, ["#8d5230", "#bd7c4f", "#7d472a"], [0.8, 3]);
+        for (let i = 0; i < 12; i++) {
+            const y = rand.next() * size;
+            ctx.strokeStyle = "rgba(90,50,28,0.5)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(size, y + 2);
+            ctx.stroke();
+        }
+    });
+}

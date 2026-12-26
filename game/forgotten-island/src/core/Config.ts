@@ -31,6 +31,14 @@ export const SurvivalConfig = {
     temperatureNeutral: 50,
     temperatureDrainColdPerSecond: 1.1,
     temperatureGainWarmPerSecond: 1.4,
+    // Comfort = how settled/at-ease the survivor feels (shelter, fire, dry,
+    // not filthy). Hygiene decays slowly; both feed the HUD meters and nudge
+    // health regeneration, matching the reference HUD layout.
+    comfortNeutral: 55,
+    comfortDriftPerSecond: 2.2,
+    hygieneDepletionPerSecond: 100 / (60 * 26),
+    hygieneSwimGainPerSecond: 2.4,
+    hygieneSprintDrainMultiplier: 2.2,
 };
 
 export const PlayerConfig = {
@@ -50,9 +58,15 @@ export const PlayerConfig = {
 };
 
 export const CameraConfig = {
-    defaultRadius: 6,
-    minRadius: 1.6,
-    maxRadius: 14,
+    // Over-the-shoulder framing: closer than a free orbit so the survivor fills
+    // roughly a third of the frame like the reference shot.
+    defaultRadius: 3.2,
+    minRadius: 1.4,
+    maxRadius: 12,
+    targetHeight: 1.4,
+    /** Metres the orbit focus sits to the right of the survivor (over-shoulder framing). */
+    shoulderOffset: 0.8,
+    fov: 0.88,
     wheelPrecision: 40,
     lowerBetaLimitDeg: 8,
     upperBetaLimitDeg: 165,
@@ -60,8 +74,10 @@ export const CameraConfig = {
 };
 
 export const DayNightConfig = {
-    dayLengthSeconds: 20 * 60, // one full in-game day = 20 real minutes
-    startHour: 6.5,
+    dayLengthSeconds: 22 * 60, // one full in-game day = 22 real minutes
+    // 18:45 = golden hour: the low, warm key light and long shadows the
+    // reference screenshot is lit by.
+    startHour: 18.75,
 };
 
 export const WeatherConfig = {
@@ -73,6 +89,7 @@ export type GraphicsQuality = "low" | "medium" | "high";
 
 export const SaveConfig = {
     storageKey: "forgotten-island-save-v1",
-    saveVersion: 1,
+    // v2 added comfort/hygiene and the new objective board; old saves are ignored.
+    saveVersion: 2,
     autosaveIntervalSeconds: 120,
 };

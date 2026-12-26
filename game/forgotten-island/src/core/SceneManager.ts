@@ -4,11 +4,17 @@ import { OceanSystem } from "@/world/OceanSystem";
 import { SkySystem } from "@/world/SkySystem";
 import { DayNightSystem } from "@/world/DayNightSystem";
 import { VegetationSystem } from "@/world/VegetationSystem";
+import { RockSystem } from "@/world/RockSystem";
+import { findBeachSpawn } from "./SpawnPoint";
 
 /**
  * Owns the Babylon Engine/Scene and the always-present environment systems
- * (terrain, ocean, sky, day/night, background vegetation). Gameplay systems
- * (player, survival, AI...) are wired in by Game.ts on top of this.
+ * (terrain, ocean, sky, day/night, vegetation, rocks). Gameplay systems
+ * (player, survival, camp, AI...) are wired in by Game.ts on top of this.
+ *
+ * The spawn point is resolved here rather than in Game because the vegetation
+ * and rock systems need it: palms crowd the spawn beach and the headland is
+ * placed relative to the camp.
  */
 export class SceneManager {
     public readonly engine: Engine;
@@ -18,18 +24,23 @@ export class SceneManager {
     public readonly sky: SkySystem;
     public readonly dayNight: DayNightSystem;
     public readonly vegetation: VegetationSystem;
+    public readonly rocks: RockSystem;
+    public readonly spawnPoint: Vector3;
 
     constructor(private canvas: HTMLCanvasElement) {
         this.engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: true, antialias: true }, true);
         this.scene = new Scene(this.engine);
         this.scene.collisionsEnabled = true;
-        this.scene.gravity = new Vector3(0, 0, 0); // we apply our own gravity in PlayerController for full control
+        this.scene.gravity = new Vector3(0, 0, 0); // gravity is applied in PlayerController
+
+        this.terrain = new TerrainSystem(this.scene);
+        this.spawnPoint = findBeachSpawn(this.terrain.heightmap);
 
         this.sky = new SkySystem(this.scene);
-        this.terrain = new TerrainSystem(this.scene);
-        this.ocean = new OceanSystem(this.scene, [this.terrain.mesh, this.sky.mesh]);
+        this.ocean = new OceanSystem(this.scene, [this.terrain.mesh, this.sky.mesh], this.terrain.heightmap);
         this.dayNight = new DayNightSystem(this.scene, this.sky);
-        this.vegetation = new VegetationSystem(this.scene, this.terrain.heightmap);
+        this.vegetation = new VegetationSystem(this.scene, this.terrain.heightmap, this.spawnPoint);
+        this.rocks = new RockSystem(this.scene, this.terrain.heightmap, this.spawnPoint);
 
         window.addEventListener("resize", () => this.engine.resize());
     }

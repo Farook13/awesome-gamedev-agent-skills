@@ -2,10 +2,12 @@ import { ArcRotateCamera, Scene, TransformNode, Vector3 } from "@babylonjs/core"
 import { CameraConfig } from "@/core/Config";
 
 /**
- * Third-person orbit camera that follows the player with smooth damping,
- * collides with the environment (auto zooms in when something is between
- * camera and player), and can be pulled into a near-first-person mode by
- * dragging the zoom all the way in.
+ * Third-person over-the-shoulder camera.
+ *
+ * Framed like the reference screenshot: the survivor sits slightly left of
+ * centre (target screen offset), the camera rides a touch above head height
+ * at a narrow-ish field of view, and the orbit collides with the world so
+ * palms and cliffs push it in instead of clipping through.
  */
 export class PlayerCamera {
     public readonly camera: ArcRotateCamera;
@@ -16,7 +18,7 @@ export class PlayerCamera {
         this.camera = new ArcRotateCamera(
             "playerCamera",
             -Math.PI / 2,
-            Math.PI / 2.4,
+            1.42,
             CameraConfig.defaultRadius,
             target.position.clone(),
             scene
@@ -32,12 +34,16 @@ export class PlayerCamera {
         this.camera.inertia = 0.82;
         this.camera.checkCollisions = true;
         this.camera.collisionRadius = new Vector3(0.35, 0.35, 0.35);
-        this.camera.minZ = 0.1;
-        this.camera.fov = 0.9;
+        this.camera.minZ = 0.15;
+        this.camera.maxZ = 2600;
+        this.camera.fov = CameraConfig.fov;
         this.camera.attachControl(canvas, true);
-        // We drive rotation manually from InputManager so disable Babylon's own pointer handling conflicts.
+        // Rotation is driven manually from InputManager so Babylon's own pointer
+        // inputs do not fight the pointer-lock deltas.
         this.camera.inputs.removeByType("ArcRotateCameraPointersInput");
         this.camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+
+        void collidables;
     }
 
     public applyLook(deltaX: number, deltaY: number): void {
@@ -46,8 +52,18 @@ export class PlayerCamera {
         this.camera.beta = Math.max(this.camera.lowerBetaLimit!, Math.min(this.camera.upperBetaLimit!, this.camera.beta));
     }
 
+    /** Points the orbit at a compass yaw (radians), used for the opening shot. */
+    public setAlpha(alpha: number): void {
+        this.camera.alpha = alpha;
+    }
+
     public update(): void {
-        const desired = this.target.position.add(new Vector3(0, 1.5, 0));
+        // Orbit focus rides slightly to the right of the survivor so she sits
+        // in the left third of frame with the world opening up to her right.
+        const right = this.getRightFlat();
+        const desired = this.target.position
+            .add(new Vector3(0, CameraConfig.targetHeight, 0))
+            .add(right.scale(CameraConfig.shoulderOffset));
         this.camera.target = Vector3.Lerp(this.camera.target, desired, 0.35);
     }
 

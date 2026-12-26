@@ -6,26 +6,37 @@ export interface SurvivalStats {
     hunger: number;
     thirst: number;
     energy: number;
+    /** Body temperature (0 = hypothermic, 100 = heatstroke). Kept for simulation, surfaced as Comfort on the HUD. */
     temperature: number;
+    /** How settled the survivor feels: shelter, fire, dry clothes, cleanliness. */
+    comfort: number;
+    /** Cleanliness. Decays over time, faster when sweating; swimming in the sea washes some off. */
+    hygiene: number;
 }
 
 /**
- * Owns the four primary survival stats plus body temperature, applying
- * gradual depletion, starvation/dehydration/cold damage, energy drain from
- * exertion, and regen. Every other system (player controller, weather,
- * campfires, UI) reads from or nudges this single source of truth.
+ * Owns the six survival stats the HUD displays (health, hunger, thirst,
+ * energy, comfort, hygiene) plus body temperature, applying gradual
+ * depletion, starvation/dehydration/cold damage, energy drain from exertion,
+ * and regen. Every other system (player controller, weather, campfires,
+ * shelters, UI) reads from or nudges this single source of truth.
  */
 export class SurvivalManager {
+    // Starting values mirror the reference screenshot's partially-drained
+    // meters rather than a fresh, full set of bars.
     private stats: SurvivalStats = {
         health: SurvivalConfig.maxValue,
-        hunger: SurvivalConfig.maxValue,
-        thirst: SurvivalConfig.maxValue,
-        energy: SurvivalConfig.maxValue,
+        hunger: 58,
+        thirst: 52,
+        energy: 46,
         temperature: SurvivalConfig.temperatureNeutral,
+        comfort: 62,
+        hygiene: 68,
     };
 
     private isDead = false;
     private nearHeatSource = false;
+    private nearShelter = false;
     private isWet = false;
     private isNight = false;
 
@@ -37,8 +48,9 @@ export class SurvivalManager {
         return this.stats;
     }
 
-    public setEnvironment(opts: { nearHeatSource?: boolean; isWet?: boolean; isNight?: boolean }): void {
+    public setEnvironment(opts: { nearHeatSource?: boolean; nearShelter?: boolean; isWet?: boolean; isNight?: boolean }): void {
         if (opts.nearHeatSource !== undefined) this.nearHeatSource = opts.nearHeatSource;
+        if (opts.nearShelter !== undefined) this.nearShelter = opts.nearShelter;
         if (opts.isWet !== undefined) this.isWet = opts.isWet;
         if (opts.isNight !== undefined) this.isNight = opts.isNight;
     }
@@ -88,6 +100,8 @@ export class SurvivalManager {
             thirst: 70,
             energy: 80,
             temperature: SurvivalConfig.temperatureNeutral,
+            comfort: 45,
+            hygiene: 62,
         };
         this.emit();
     }
@@ -116,6 +130,29 @@ export class SurvivalManager {
             this.stats.temperature = Math.max(target, this.stats.temperature - SurvivalConfig.temperatureDrainColdPerSecond * dt);
         }
 
+        // Hygiene: sweat, salt and sand build up; swimming rinses some off.
+        if (this.isWet) {
+            this.stats.hygiene = Math.min(SurvivalConfig.maxValue, this.stats.hygiene + SurvivalConfig.hygieneSwimGainPerSecond * dt);
+        } else {
+            const mult = isSprinting ? SurvivalConfig.hygieneSprintDrainMultiplier : 1;
+            this.stats.hygiene = Math.max(0, this.stats.hygiene - SurvivalConfig.hygieneDepletionPerSecond * mult * dt);
+        }
+
+        // Comfort: a fire, a roof and dry clothes raise it; night, wet clothes,
+        // filth and exhaustion drag it down. It drifts rather than jumps so the
+        // HUD bar reads as a living gauge instead of a binary indicator.
+        let comfortTarget = SurvivalConfig.comfortNeutral;
+        if (this.nearHeatSource) comfortTarget += 22;
+        if (this.nearShelter) comfortTarget += 16;
+        if (this.isWet) comfortTarget -= 22;
+        if (this.isNight && !this.nearHeatSource) comfortTarget -= 14;
+        if (this.stats.hygiene < 30) comfortTarget -= 18;
+        if (this.stats.energy < 25) comfortTarget -= 10;
+        comfortTarget = Math.min(100, Math.max(0, comfortTarget));
+        const drift = SurvivalConfig.comfortDriftPerSecond * dt;
+        if (this.stats.comfort < comfortTarget) this.stats.comfort = Math.min(comfortTarget, this.stats.comfort + drift);
+        else if (this.stats.comfort > comfortTarget) this.stats.comfort = Math.max(comfortTarget, this.stats.comfort - drift);
+
         if (this.stats.hunger <= 0) this.damage(SurvivalConfig.starvationDamagePerSecond * dt, "starvation");
         if (this.stats.thirst <= 0) this.damage(SurvivalConfig.dehydrationDamagePerSecond * dt, "dehydration");
         if (this.stats.temperature <= 15) this.damage(SurvivalConfig.coldDamagePerSecond * dt, "hypothermia");
@@ -123,7 +160,9 @@ export class SurvivalManager {
             this.stats.health = Math.max(0, this.stats.health - 1.5 * dt);
         }
 
-        if (this.stats.hunger > 60 && this.stats.thirst > 60 && this.stats.health < SurvivalConfig.maxValue) {
+        // Well fed, watered, clean and comfortable: the body mends itself.
+        const comfortable = this.stats.comfort > 55 && this.stats.hygiene > 35;
+        if (this.stats.hunger > 60 && this.stats.thirst > 60 && comfortable && this.stats.health < SurvivalConfig.maxValue) {
             this.heal(SurvivalConfig.healthRegenPerSecondWhenFed * dt * 0.4);
         }
 

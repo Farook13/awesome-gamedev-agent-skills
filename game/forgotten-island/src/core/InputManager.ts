@@ -32,6 +32,7 @@ export class InputManager {
     private onToggleMap: () => void = () => {};
     private onToggleJournal: () => void = () => {};
     private onTogglePause: () => void = () => {};
+    private onSelectHotbar: ((index: number) => void) | null = null;
 
     constructor(private canvas: HTMLCanvasElement) {
         this.isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
@@ -45,7 +46,15 @@ export class InputManager {
         }
     }
 
-    public setCallbacks(cb: { inventory: () => void; build: () => void; map: () => void; journal: () => void; pause: () => void }): void {
+    public setCallbacks(cb: {
+        inventory: () => void;
+        build: () => void;
+        map: () => void;
+        journal: () => void;
+        pause: () => void;
+        hotbar?: (index: number) => void;
+    }): void {
+        if (cb.hotbar) this.onSelectHotbar = cb.hotbar;
         this.onToggleInventory = cb.inventory;
         this.onToggleBuild = cb.build;
         this.onToggleMap = cb.map;
@@ -77,6 +86,12 @@ export class InputManager {
             if (e.code === "KeyB") this.onToggleBuild();
             if (e.code === "KeyM") this.onToggleMap();
             if (e.code === "KeyJ") this.onToggleJournal();
+            // 1-9 and 0 map onto the ten hotbar slots, like the reference HUD.
+            if (e.code.startsWith("Digit")) {
+                const digit = Number(e.code.slice(5));
+                const index = digit === 0 ? 9 : digit - 1;
+                if (index >= 0 && index <= 9) this.onSelectHotbar?.(index);
+            }
             if (e.code === "Escape") this.onTogglePause();
         });
         window.addEventListener("keyup", (e) => {

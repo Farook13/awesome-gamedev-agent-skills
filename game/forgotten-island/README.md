@@ -37,5 +37,14 @@ src/
   story/       mission manager
   audio/       synthesized SFX/music/ambience
   save/        localStorage save manager
-  ui/          all HTML/CSS-driven interface panels
+  ui/          all HTML/CSS-driven interface panels + SVG item icons
 ```
+
+## The look
+
+The current build is tuned to the reference beach-camp screenshot: golden
+hour at 18:45, a custom sky dome and ocean shader, PBR sand/rock, a palm
+grove around a thatched lean-to and lit campfire, and a reference-style HUD
+(objective tracker, clock + day, six survival meters, 10-slot hotbar bound to
+**1-9/0**, key hints). See `DEVELOPMENT_LOG.md` for what was changed and how
+it was verified.

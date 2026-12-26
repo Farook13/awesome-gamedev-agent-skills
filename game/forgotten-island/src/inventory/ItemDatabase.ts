@@ -60,6 +60,10 @@ export const ItemDatabase: Record<string, ItemDefinition> = {
     foundationKit: { id: "foundationKit", name: "Foundation Kit", description: "A wooden foundation piece for building a shelter.", category: "building", icon: "🟫", maxStack: 10, weight: 4 },
     wallKit: { id: "wallKit", name: "Wall Kit", description: "A wooden wall piece.", category: "building", icon: "🧱", maxStack: 10, weight: 3 },
 
+    clothShard: { id: "clothShard", name: "Cloth Shard", description: "Torn sailcloth from the wreck. Shelter roofing and bandages both start here.", category: "resource", icon: "🧵", maxStack: 20, weight: 0.2 },
+    stoneKnife: { id: "stoneKnife", name: "Stone Knife", description: "A knapped flint blade lashed to a driftwood handle. Skins, cuts and splits.", category: "tool", icon: "🔪", maxStack: 1, weight: 0.6, durability: 140 },
+    leanToKit: { id: "leanToKit", name: "Lean-To Kit", description: "Split posts, a ridge pole and palm thatch: a place to sleep out of the rain.", category: "building", icon: "🛖", maxStack: 2, weight: 6 },
+
     notebook: { id: "notebook", name: "Weathered Notebook", description: "\"If anyone finds this, leave this island immediately. Something is living beneath it.\"", category: "document", icon: "📓", maxStack: 1, weight: 0.2 },
 };
 

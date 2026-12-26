@@ -1,6 +1,7 @@
 import { InventoryManager } from "@/inventory/InventoryManager";
 import { getItem } from "@/inventory/ItemDatabase";
 import { gameEvents } from "@/core/EventBus";
+import { itemIconSvg } from "./ItemIcons";
 
 export class InventoryUI {
     private panel = document.getElementById("inventory-panel")!;
@@ -39,7 +40,7 @@ export class InventoryUI {
             div.className = "inv-slot" + (this.selectedIndex === i ? " selected" : "");
             if (slot) {
                 const def = getItem(slot.itemId);
-                div.innerHTML = `${def.icon}${slot.quantity > 1 ? `<span class="qty">${slot.quantity}</span>` : ""}`;
+                div.innerHTML = `<span class="inv-slot-icon">${itemIconSvg(slot.itemId)}</span>${slot.quantity > 1 ? `<span class="qty">${slot.quantity}</span>` : ""}`;
                 div.title = def.name;
             }
             div.addEventListener("click", () => {

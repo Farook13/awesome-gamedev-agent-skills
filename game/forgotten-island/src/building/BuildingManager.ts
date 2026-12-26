@@ -3,6 +3,7 @@ import { InventoryManager } from "@/inventory/InventoryManager";
 import { InteractionSystem } from "@/world/InteractionSystem";
 import { AudioManager } from "@/audio/AudioManager";
 import { Campfire } from "@/world/Campfire";
+import { createLeanTo } from "@/world/CampProps";
 import { gameEvents } from "@/core/EventBus";
 
 export interface BuildablePiece {
@@ -17,6 +18,7 @@ export const BuildablePieces: BuildablePiece[] = [
     { id: "campfireKit", name: "Campfire", size: { w: 1.1, h: 0.3, d: 1.1 }, color: new Color3(0.3, 0.2, 0.1), isFlat: true },
     { id: "foundationKit", name: "Foundation", size: { w: 2.4, h: 0.3, d: 2.4 }, color: new Color3(0.55, 0.42, 0.28), isFlat: true },
     { id: "wallKit", name: "Wall", size: { w: 2.4, h: 2.2, d: 0.2 }, color: new Color3(0.6, 0.47, 0.32) },
+    { id: "leanToKit", name: "Lean-To Shelter", size: { w: 3.4, h: 2.4, d: 3.0 }, color: new Color3(0.62, 0.5, 0.33) },
 ];
 
 /**
@@ -34,6 +36,7 @@ export class BuildingManager {
     private placedCount = 0;
     public onCampfirePlaced: (campfire: Campfire) => void = () => {};
     public onPieceCountChanged: () => void = () => {};
+    private leanToCount = 0;
 
     constructor(
         private scene: Scene,
@@ -43,6 +46,10 @@ export class BuildingManager {
         private getHeightAt: (x: number, z: number) => number
     ) {
         this.root = new TransformNode("buildingsRoot", scene);
+    }
+
+    public get sheltersBuilt(): number {
+        return this.leanToCount;
     }
 
     public isPlacing(): boolean {
@@ -103,8 +110,27 @@ export class BuildingManager {
         const rotY = this.ghost.rotation.y;
 
         if (this.activePiece.id === "campfireKit") {
-            const campfire = new Campfire(this.scene, pos, this.interaction, this.inventory, this.audio, `campfire_${this.placedCount++}`);
+            const groundY = this.getHeightAt(pos.x, pos.z);
+            const campfire = new Campfire(
+                this.scene,
+                new Vector3(pos.x, groundY + 0.02, pos.z),
+                this.interaction,
+                this.inventory,
+                this.audio,
+                `campfire_${this.placedCount++}`
+            );
             this.onCampfirePlaced(campfire);
+        } else if (this.activePiece.id === "leanToKit") {
+            // A real lean-to, not a box: the same builder the opening camp uses.
+            const shelter = createLeanTo(this.scene, `leanTo_${this.placedCount++}`, 3.4, 3.0);
+            shelter.position.set(pos.x, this.getHeightAt(pos.x, pos.z), pos.z);
+            shelter.rotation.y = rotY;
+            shelter.parent = this.root;
+            shelter.getChildMeshes().forEach((m) => {
+                m.checkCollisions = true;
+                m.receiveShadows = true;
+            });
+            this.leanToCount++;
         } else {
             const piece = this.activePiece;
             const mesh = MeshBuilder.CreateBox(`${piece.id}_${this.placedCount++}`, { width: piece.size.w, height: piece.size.h, depth: piece.size.d }, this.scene);

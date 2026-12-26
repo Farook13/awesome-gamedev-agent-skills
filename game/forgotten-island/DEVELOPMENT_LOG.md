@@ -155,3 +155,86 @@ affects real game state.
    tiers for distant vegetation.
 8. Replace the procedural placeholder character rig and synthesized audio
    with licensed/production assets — see `ASSET_MANIFEST.md`.
+
+## Reference-art pass: "turn it into this" (the beach-camp screenshot)
+
+The brief was to make the build look like the supplied survival-game
+screenshot -- a golden-hour tropical beach camp with a lean-to, a lit fire,
+a third-person survivor and a survival HUD. Everything below was built in
+code; no licensed art was downloaded (the sandbox allowlist has no asset
+hosts), so the goal was maximum fidelity per procedural asset.
+
+### What changed
+
+- **Opening composition.** The spawn is now resolved in `SceneManager` (not
+  `Game`) because the world systems need it. The camera looks *along* the
+  shoreline with the sea on the left, the rock headland ahead-left, the
+  survivor in the left third and the camp filling the right. The orbit uses a
+  real world-space shoulder offset (1.1 m -> 0.8 m at 3.2 m radius) instead of
+  `targetScreenOffset`, which turns out to be a view-matrix translation in
+  metres, not a normalised screen fraction.
+- **Golden hour by default.** `DayNightConfig.startHour = 18.75` (18:45, the
+  screenshot's clock) and the sun path was re-aimed so it hangs ~10 degrees
+  above the horizon ahead-right of the opening shot. Sunrise 06:00 / sunset
+  19:30 keeps the sun above the horizon at that hour.
+- **Sky.** `SkySystem` was rewritten from Babylon's `SkyMaterial` to a custom
+  dome shader: vertical gradient, warm horizon haze band, sun disc plus wide
+  glow, and fbm cloud banks drifting with time.
+- **Ocean.** Replaced `WaterMaterial` with a custom shader that bakes a
+  sea-floor depth attribute per vertex, then grades turquoise -> teal -> deep
+  blue, adds rolling shore foam bands, a sun-glitter lobe and a horizon fade
+  into the sky haze. Alpha blending lets the wet sand read through the
+  shallows.
+- **Terrain.** The `MixMaterial` splat was replaced by a PBR material driven
+  by a 512^2 atlas painted from the real heightfield (dry/wet sand bands, a
+  foam lip at the waterline, grass, jungle tint by moisture, rock by slope,
+  pale peak) plus a tiling micro-normal for sand grain and rock relief.
+- **Vegetation.** Palms were rebuilt: curved tapered trunk built from ringed
+  segments, twelve drooping feathered fronds cut from a transparent atlas,
+  and a coconut cluster. Beach palms cluster around the camp. Ferns, beach
+  grass and a fuller jungle canopy were added, and the shared wind shader now
+  fades into the scene fog.
+- **Rocks.** New `RockSystem`: icosphere boulders displaced by 3D value noise,
+  with a large partially-submerged headland placed ahead-left of the spawn
+  and ~90 boulders scattered across the island.
+- **Camp set piece.** New `CampProps`/`BeachCamp`: thatched lean-to with
+  layered roof, bedroll and crate; a stone-ringed fire with flame, ember and
+  smoke particles plus a flickering point light; crate stack, barrel, clay
+  pots, log seats, drying rack, rope, planks, driftwood and half-buried hull
+  planks. Two cloth shards lie on the tideline (the other two start in the
+  pack, so the tracker opens at 2/4).
+- **Character.** The rig was rebuilt as an athletic woman with a hair bun,
+  dark sports top and shorts, bare limbs, wristband and shoes, with PBR
+  fabric/skin and a richer animation set (weight shift, counter-rotating
+  arms, knee/foot roll, idle breathing, head look).
+- **HUD.** Rewritten to the reference layout: objective tracker, 12-hour
+  clock + DAY, six meters (hunger, thirst, energy, comfort, hygiene, health),
+  a 10-slot hotbar bound to 1-9/0 with hand-authored SVG item icons, and
+  B/I/J/C key hints.
+- **Survival.** Comfort and hygiene are now real stats: fire/shelter/dry
+  clothes raise comfort, filth and exhaustion lower it, swimming rinses,
+  sprinting sweats, and health regen requires being fed, watered, clean and
+  comfortable.
+- **Missions.** The prologue chain became the "Getting Settled" objective
+  board with live progress; saves were bumped to v2 because the survival
+  stats changed shape.
+
+### Verification
+
+No browser binaries are reachable in this environment (Chromium needs NSS
+libs that `apt` cannot fetch), so verification is split:
+
+- `npm run build` (strict `tsc -b` + Vite) passes.
+- A headless smoke test boots the whole scene under Babylon's `NullEngine`
+  (terrain, sky, ocean, day/night, vegetation, rocks, camp, character rig,
+  post-FX) and renders a frame.
+- A projection test checks the opening shot numerically: survivor at x=0.35,
+  fire at 0.62, lean-to roof at 0.78, crates at 0.84, water visible on the
+  left, headland at 0.15, sun at the top-right, and an unobstructed view to
+  the character.
+- A jsdom test loads the real `index.html` and asserts the HUD renders
+  "06:45 PM", "DAY 1", four objectives with one ticked and "2/4", the six
+  meter widths, ten hotbar slots keyed 1-0 and the four key hints.
+
+Shader compilation still only happens in a real WebGL context, so the sky
+and ocean shaders are the one part not covered by an automated check.

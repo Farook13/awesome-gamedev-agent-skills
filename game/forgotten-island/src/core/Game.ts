@@ -3,8 +3,7 @@ import { SceneManager } from "./SceneManager";
 import { InputManager } from "./InputManager";
 import { GameState, GameStateName } from "./GameState";
 import { gameEvents } from "./EventBus";
-import { SaveConfig } from "./Config";
-import { findBeachSpawn } from "./SpawnPoint";
+import { CameraConfig, SaveConfig } from "./Config";
 
 import { PlayerCamera } from "@/player/PlayerCamera";
 import { PlayerController } from "@/player/PlayerController";
@@ -18,6 +17,8 @@ import { Campfire } from "@/world/Campfire";
 import { InteractionSystem } from "@/world/InteractionSystem";
 import { ResourceNodeSystem } from "@/world/ResourceNodeSystem";
 import { WaterCollectionSystem } from "@/world/WaterCollectionSystem";
+import { BeachCamp } from "@/world/BeachCamp";
+import { applyCinematicLook } from "@/world/PostFX";
 import { Biome } from "@/world/IslandHeightmap";
 import { AudioManager } from "@/audio/AudioManager";
 import { MissionManager } from "@/story/MissionManager";
@@ -32,9 +33,10 @@ import { BuildingUI } from "@/ui/BuildingUI";
 import { MapUI } from "@/ui/MapUI";
 import { JournalUI } from "@/ui/JournalUI";
 import { MainMenuUI, CreditsUI, PauseMenuUI, DeathScreenUI, SettingsUI } from "@/ui/MainMenu";
-import { Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DefaultRenderingPipeline, SSAO2RenderingPipeline, ImageProcessingConfiguration } from "@babylonjs/core";
+import { Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode } from "@babylonjs/core";
 
-const HOTBAR_SLOTS = [0, 1, 2, 3, 4];
+// Ten hotbar slots, keyed 1-9 and 0 like the reference HUD.
+const HOTBAR_SLOTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /**
  * Top-level orchestrator: owns every gameplay system, the update loop, UI
@@ -57,6 +59,9 @@ export class Game {
     private buildingManager!: BuildingManager;
     private resourceNodes!: ResourceNodeSystem;
     private missions!: MissionManager;
+    private beachCamp!: BeachCamp;
+    private spawnPoint!: Vector3;
+    private exploreMeters = 0;
     private campfires: Campfire[] = [];
     private craftedFlags = new Set<string>();
     private anyBuildingPlaced = false;
@@ -95,7 +100,8 @@ export class Game {
 
         let spawn!: Vector3;
         await this.stage("Placing Alex Carter...", 45, () => {
-            spawn = findBeachSpawn(this.sceneManager.terrain.heightmap);
+            spawn = this.sceneManager.spawnPoint.clone();
+            this.spawnPoint = spawn.clone();
             // Dummy initial camera target; actual target set after player exists.
             this.player = this.createPlayer(spawn);
             this.playerCamera.update();
@@ -111,6 +117,17 @@ export class Game {
             );
             this.buildingManager.onCampfirePlaced = (fire) => this.campfires.push(fire);
             this.buildingManager.onPieceCountChanged = () => (this.anyBuildingPlaced = true);
+
+            // The opening camp set piece (shelter, fire, props, cloth shards).
+            this.beachCamp = new BeachCamp(
+                this.sceneManager.scene,
+                this.sceneManager.terrain.heightmap,
+                spawn,
+                this.interaction,
+                this.inventory,
+                this.audio
+            );
+            this.campfires.push(this.beachCamp.campfire);
         });
 
         await this.stage("Spawning wildlife & resources...", 78, () => {
@@ -133,13 +150,17 @@ export class Game {
             const shadowGen = this.sceneManager.dayNight.shadowGenerator;
             for (const mesh of this.player.rig.root.getChildMeshes()) shadowGen.addShadowCaster(mesh);
             for (const mesh of this.sceneManager.vegetation.getShadowCasterMeshes()) shadowGen.addShadowCaster(mesh);
+            for (const mesh of this.sceneManager.rocks.getShadowCasterMeshes()) shadowGen.addShadowCaster(mesh);
+            for (const mesh of this.beachCamp.getShadowCasters()) shadowGen.addShadowCaster(mesh);
             for (const mesh of this.resourceNodes.getShadowCasterMeshes()) shadowGen.addShadowCaster(mesh);
 
             this.missions = new MissionManager(
                 this.inventory,
                 (id) => this.craftedFlags.has(id),
                 () => this.anyBuildingPlaced,
-                () => this.campfires.some((c) => c.isLit)
+                () => this.campfires.some((c) => c.isLit),
+                () => this.beachCamp.shelterCount + this.buildingManager.sheltersBuilt,
+                () => this.exploreMeters
             );
         });
 
@@ -206,6 +227,17 @@ export class Game {
         tempTarget.dispose();
         (this.playerCamera as any).target = controller.collider;
 
+        // Opening shot: look along the beach with the sea on the left and the
+        // camp ahead-right, matching the reference composition.
+        const outward = new Vector3(spawn.x, 0, spawn.z).normalize();
+        const forward = new Vector3(outward.z, 0, -outward.x);
+        this.playerCamera.setAlpha(Math.atan2(-forward.z, -forward.x));
+        controller.rig.root.rotation.y = Math.atan2(forward.x, forward.z);
+        // Seat the orbit focus immediately (no lerp-in on the first frame).
+        (this.playerCamera as any).camera.target = spawn
+            .add(new Vector3(0, 1.35, 0))
+            .add(this.playerCamera.getRightFlat().scale(CameraConfig.shoulderOffset));
+
         controller.onFootstep = (surface) => this.audio.playFootstep(surface);
         controller.onJump = () => {};
         controller.onLand = (dist) => this.survival.applyFallDamage(dist);
@@ -214,40 +246,23 @@ export class Game {
     }
 
     /**
-     * Adds a real post-processing pipeline (bloom, sharpen, tone mapping/color
-     * grading, FXAA, and screen-space ambient occlusion) on top of the base
-     * scene lighting. This is the single biggest "looks like a real game, not
-     * a tech demo" lever available without new art assets -- it affects every
-     * material (terrain, vegetation, character, buildings) at once.
+     * Cinematic grade + sun sync. The look lives in `applyCinematicLook`
+     * (ACES tone mapping, bloom, colour curves, grain, vignette, SSAO); here
+     * we also feed the ocean shader the live sun direction/colour so the
+     * glitter path always matches the sky.
      */
     private setupPostProcessing(): void {
         const scene = this.sceneManager.scene;
         const camera = this.playerCamera.camera;
 
-        const pipeline = new DefaultRenderingPipeline("forgottenIslandPipeline", true, scene, [camera]);
-        pipeline.samples = 4;
-        pipeline.fxaaEnabled = true;
-        pipeline.bloomEnabled = true;
-        pipeline.bloomThreshold = 0.75;
-        pipeline.bloomWeight = 0.35;
-        pipeline.bloomKernel = 64;
-        pipeline.sharpenEnabled = true;
-        pipeline.sharpen.edgeAmount = 0.25;
-        pipeline.imageProcessingEnabled = true;
-        pipeline.imageProcessing.toneMappingEnabled = true;
-        pipeline.imageProcessing.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-        pipeline.imageProcessing.contrast = 1.15;
-        pipeline.imageProcessing.exposure = 1.1;
-        pipeline.imageProcessing.vignetteEnabled = true;
-        pipeline.imageProcessing.vignetteWeight = 1.2;
+        applyCinematicLook(scene, camera, { quality: "high", ssao: true });
 
-        // Screen-space ambient occlusion adds contact shadowing in crevices
-        // (where trees meet the ground, under buildings, etc.) that flat
-        // unshadowed procedural geometry otherwise completely lacks.
-        const ssao = new SSAO2RenderingPipeline("forgottenIslandSSAO", scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
-        ssao.radius = 2;
-        ssao.totalStrength = 0.9;
-        ssao.base = 0.2;
+        const dayNight = this.sceneManager.dayNight;
+        this.sceneManager.ocean.setSun(
+            dayNight.sunDirection,
+            dayNight.sun.diffuse,
+            dayNight.skyHorizonColor.scale(0.9)
+        );
     }
 
     private surfaceAt(x: number, z: number): "sand" | "grass" | "rock" | "water" {
@@ -299,6 +314,8 @@ export class Game {
 
     private buildUI(spawn: Vector3): void {
         this.hud = new GameHUD(this.inventory, HOTBAR_SLOTS);
+        this.hud.setMeters(this.survival.getStats());
+        this.missions.emitObjectives();
         this.inventoryUI = new InventoryUI(
             this.inventory,
             (index) => this.useItem(index),
@@ -349,6 +366,11 @@ export class Game {
             map: () => this.state.is(GameStateName.Playing) && this.mapUI.toggle(),
             journal: () => this.state.is(GameStateName.Playing) && this.journalUI.toggle(),
             pause: () => this.togglePause(),
+            hotbar: (index) => {
+                if (!this.state.is(GameStateName.Playing)) return;
+                this.inventory.equippedSlot = index;
+                gameEvents.emit("inventory:changed", undefined);
+            },
         });
 
         this.canvas.addEventListener("mousedown", (e) => {
@@ -435,7 +457,22 @@ export class Game {
         this.hud.show();
         this.setMobileControlsVisible(true);
         this.state.set(GameStateName.Playing);
-        this.inventory.add("wood", 2);
+
+        // Opening loadout laid out exactly like the reference hotbar:
+        // 1 knife, 2 axe, 3 empty, 4 fruit x2, 5 stone x2, 6 planks x4,
+        // plus the cloth already salvaged from the wreck.
+        const opening: ({ itemId: string; quantity: number } | null)[] = new Array(this.inventory.size).fill(null);
+        opening[0] = { itemId: "stoneKnife", quantity: 1 };
+        opening[1] = { itemId: "stoneAxe", quantity: 1 };
+        opening[3] = { itemId: "coconut", quantity: 2 };
+        opening[4] = { itemId: "stone", quantity: 2 };
+        opening[5] = { itemId: "wood", quantity: 4 };
+        opening[7] = { itemId: "clothShard", quantity: 2 };
+        this.inventory.deserialize(opening);
+        this.inventory.equippedSlot = 0;
+        this.missions.emitObjectives();
+        this.hud.setDay(this.sceneManager.dayNight.dayCount);
+        this.hud.setClock(this.sceneManager.dayNight.getFormattedTime());
     }
 
     private continueGame(): void {
@@ -457,6 +494,9 @@ export class Game {
         this.hud.show();
         this.setMobileControlsVisible(true);
         this.state.set(GameStateName.Playing);
+        this.missions.emitObjectives();
+        this.hud.setDay(this.sceneManager.dayNight.dayCount);
+        this.hud.setClock(this.sceneManager.dayNight.getFormattedTime());
     }
 
     private saveGame(): void {
@@ -543,6 +583,11 @@ export class Game {
         for (const fire of this.campfires) fire.update(dt);
 
         this.sceneManager.dayNight.update(dt, this.player.position);
+        this.sceneManager.ocean.setSun(
+            this.sceneManager.dayNight.sunDirection,
+            this.sceneManager.dayNight.sun.diffuse,
+            this.sceneManager.dayNight.skyHorizonColor.scale(0.9)
+        );
         this.sceneManager.vegetation.update(
             dt,
             this.sceneManager.dayNight.sun.direction,
@@ -552,14 +597,17 @@ export class Game {
 
         const nearHeatSource = this.campfires.some((f) => f.isPlayerNear(this.player.position));
         const isSwimming = this.player.position.y < this.sceneManager.ocean.seaLevel + 0.4;
-        this.survival.setEnvironment({ nearHeatSource, isWet: isSwimming, isNight: this.sceneManager.dayNight.isNight });
+        const nearShelter = this.beachCamp.isNearShelter(this.player.position) || this.buildingManager.sheltersBuilt > 0;
+        this.survival.setEnvironment({ nearHeatSource, nearShelter, isWet: isSwimming, isNight: this.sceneManager.dayNight.isNight });
         const isSprinting = this.player.state === "sprint";
         const isResting = !this.player.isMoving && nearHeatSource;
         this.survival.update(dt, isSprinting, isResting);
 
-        this.missions.update();
+        this.exploreMeters = Math.max(this.exploreMeters, Vector3.Distance(this.player.feetPosition, this.spawnPoint));
+        this.missions.update(dt);
 
         this.hud.setClock(this.sceneManager.dayNight.getFormattedTime());
+        this.hud.setDay(this.sceneManager.dayNight.dayCount);
         this.hud.setCompassHeading((this.playerCamera.camera.alpha * 180) / Math.PI);
         if (this.mapUI.isOpen()) (this.mapUI as any).drawPlayer?.();
 

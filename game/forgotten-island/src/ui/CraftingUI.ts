@@ -1,6 +1,7 @@
 import { CraftingManager } from "@/crafting/CraftingManager";
 import { getItem } from "@/inventory/ItemDatabase";
 import { gameEvents } from "@/core/EventBus";
+import { itemIconSvg } from "./ItemIcons";
 
 export class CraftingUI {
     private panel = document.getElementById("crafting-panel")!;
@@ -36,7 +37,7 @@ export class CraftingUI {
             const reqs = recipe.ingredients.map((i) => `${i.quantity} ${getItem(i.itemId).name}`).join(", ");
             entry.innerHTML = `
                 <div class="craft-entry-info">
-                    <div class="name">${recipe.icon} ${recipe.name}</div>
+                    <div class="name"><span class="craft-icon">${itemIconSvg(recipe.outputItemId)}</span>${recipe.name}</div>
                     <div class="reqs">${reqs}</div>
                 </div>
                 <button class="craft-btn" ${can ? "" : "disabled"}>Craft</button>
