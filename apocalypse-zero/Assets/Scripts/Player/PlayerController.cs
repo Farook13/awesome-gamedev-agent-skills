@@ -59,7 +59,7 @@ namespace ApocalypseZero.Player
             // simple procedural walk animation driven in Update.
             var body = new GameObject("Body");
             body.transform.SetParent(transform, false);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             mat.color = new Color(0.25f, 0.35f, 0.55f);
             var torso = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             torso.transform.SetParent(body.transform, false);
@@ -70,7 +70,7 @@ namespace ApocalypseZero.Player
             head.transform.SetParent(body.transform, false);
             head.transform.localPosition = new Vector3(0f, 1.72f, 0f);
             head.transform.localScale = new Vector3(0.32f, 0.36f, 0.32f);
-            var skin = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var skin = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             skin.color = new Color(0.85f, 0.65f, 0.5f);
             head.GetComponent<Renderer>().material = skin;
             // Backpack + vest details so the silhouette reads as a survivor.
@@ -78,7 +78,7 @@ namespace ApocalypseZero.Player
             pack.transform.SetParent(body.transform, false);
             pack.transform.localPosition = new Vector3(0f, 1.15f, -0.28f);
             pack.transform.localScale = new Vector3(0.4f, 0.5f, 0.18f);
-            var packMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var packMat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             packMat.color = new Color(0.3f, 0.28f, 0.2f);
             pack.GetComponent<Renderer>().material = packMat;
             // Gun held in front.
@@ -89,7 +89,7 @@ namespace ApocalypseZero.Player
             var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             barrel.transform.SetParent(gun.transform, false);
             barrel.transform.localScale = new Vector3(0.06f, 0.5f, 0.06f);
-            var gunMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var gunMat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             gunMat.color = Color.black;
             barrel.GetComponent<Renderer>().material = gunMat;
             body.name = "Body";

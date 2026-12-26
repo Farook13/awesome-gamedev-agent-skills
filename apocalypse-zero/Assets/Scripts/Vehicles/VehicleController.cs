@@ -42,7 +42,7 @@ namespace ApocalypseZero.Vehicles
         public void BuildCarMesh()
         {
             // Detailed car: body + cabin + 4 wheels + lights.
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             mat.color = new Color(0.6f, 0.15f, 0.15f);
             var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
             body.transform.SetParent(transform, false);
@@ -53,7 +53,7 @@ namespace ApocalypseZero.Vehicles
             cabin.transform.SetParent(transform, false);
             cabin.transform.localPosition = new Vector3(0f, 1.05f, -0.2f);
             cabin.transform.localScale = new Vector3(1.6f, 0.5f, 2f);
-            var glass = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var glass = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             glass.color = new Color(0.1f, 0.15f, 0.2f);
             cabin.GetComponent<Renderer>().material = glass;
             // Headlights.
@@ -63,7 +63,7 @@ namespace ApocalypseZero.Vehicles
                 light.transform.SetParent(transform, false);
                 light.transform.localPosition = new Vector3(0.6f * i, 0.6f, 2.1f);
                 light.transform.localScale = Vector3.one * 0.18f;
-                var lm = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+                var lm = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
                 lm.color = new Color(1f, 0.95f, 0.7f);
                 light.GetComponent<Renderer>().material = lm;
             }
@@ -72,7 +72,7 @@ namespace ApocalypseZero.Vehicles
                 new Vector3(-0.9f, 0.35f, 1.4f), new Vector3(0.9f, 0.35f, 1.4f),
                 new Vector3(-0.9f, 0.35f, -1.4f), new Vector3(0.9f, 0.35f, -1.4f)
             };
-            var wheelMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var wheelMat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             wheelMat.color = Color.black;
             for (int i = 0; i < 4; i++)
             {

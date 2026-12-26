@@ -113,7 +113,7 @@ namespace ApocalypseZero.World
 
         void GenerateMaterials()
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var shader = ApocalypseZero.Core.MaterialFactory.LitShader;
             buildingMat = new Material(shader);
             buildingMat.mainTexture = windowTexture;
             buildingMat.color = Color.white;
@@ -127,13 +127,13 @@ namespace ApocalypseZero.World
 
             // One material per prop type instead of one per object: hundreds of
             // identical materials cost draw calls and memory on mobile.
-            var unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            var unlit = ApocalypseZero.Core.MaterialFactory.UnlitShader;
             ringMat = new Material(unlit);
             ringMat.color = new Color(0.2f, 0.8f, 0.4f, 0.25f);
-            ringMat.transparent = true;
+            ApocalypseZero.Core.MaterialFactory.MakeTransparent(ringMat);
             markerMat = new Material(unlit);
             markerMat.color = new Color(0.2f, 0.6f, 1f, 0.3f);
-            markerMat.transparent = true;
+            ApocalypseZero.Core.MaterialFactory.MakeTransparent(markerMat);
             lampMat = new Material(unlit);
             lampMat.color = new Color(1f, 0.9f, 0.6f);
 

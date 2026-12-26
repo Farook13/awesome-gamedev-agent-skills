@@ -63,7 +63,43 @@ check('MenuItem("Apocalypse Zero/Configure Android")' in sb,
       "SceneBuilder must expose 'Apocalypse Zero/Configure Android'")
 check('MenuItem("Apocalypse Zero/Build Android APK")' in sb,
       "SceneBuilder must expose 'Apocalypse Zero/Build Android APK'")
-check('MenuItem("Apocalypse Zero/Setup URP")' in sb, "SceneBuilder must expose 'Apocalypse Zero/Setup URP'")
+check("Apocalypse Zero/Setup URP" in sb, "SceneBuilder must expose 'Apocalypse Zero/Setup URP'")
+check("public static void BuildAndroidCI()" in sb,
+      "SceneBuilder must expose the CI build entry point BuildAndroidCI()")
+
+# ---- CI APK workflow ----
+wf_path = ROOT.parent / ".github" / "workflows" / "android-apk.yml"
+check(wf_path.exists(), "missing .github/workflows/android-apk.yml (cloud APK build)")
+if wf_path.exists():
+    wf = wf_path.read_text()
+    for needle, why in (
+        ("game-ci/unity-builder", "uses the game-ci Unity builder"),
+        ("targetPlatform: Android", "targets Android"),
+        ("buildMethod: ApocalypseZero.Editor.SceneBuilder.BuildAndroidCI", "calls the project build entry point"),
+        ("secrets.UNITY_LICENSE", "accepts a Unity licence secret"),
+        ("actions/upload-artifact", "uploads the APK artifact"),
+        ("apocalypse-zero/build/", "collects the APK from the CI output path"),
+        ("allowDirtyBuild", "tolerates modified assets injected by the builder"),
+    ):
+        check(needle in wf, f"android-apk.yml must {why} ({needle})")
+
+# ---- scene must be in the build list, or a build ships zero scenes ----
+ebs = read("ProjectSettings/EditorBuildSettings.asset")
+check("Assets/Scenes/Bootstrap.unity" in ebs, "EditorBuildSettings must include the Bootstrap scene")
+check("enabled: 1" in ebs, "the Bootstrap scene must be enabled in the build list")
+check("BuildAndroidCI" in sb and "EditorBuildSettings.scenes" in sb,
+      "the CI build entry point must register the scene before building")
+
+# ---- rendering must not depend on URP-only runtime shader lookups ----
+mf = read("Assets/Scripts/Core/MaterialFactory.cs")
+check("currentRenderPipeline" in mf, "MaterialFactory must pick shaders for the active pipeline")
+check("MakeTransparent" in mf, "MaterialFactory must implement transparency explicitly")
+leftover = []
+for cs in (ROOT / "Assets" / "Scripts").rglob("*.cs"):
+    text = cs.read_text(encoding="utf-8")
+    if ".transparent =" in text or ".transparent=" in text:
+        leftover.append(cs.name)
+check(not leftover, f"Material has no .transparent property; still used in {leftover}")
 check("NamedBuildTarget.Android" in sb, "build tooling must use NamedBuildTarget.Android (Unity 6 API)")
 check("AndroidArchitecture.ARM64" in sb, "build tooling must enable ARM64")
 check("ScriptingImplementation.IL2CPP" in sb, "build tooling must select IL2CPP")

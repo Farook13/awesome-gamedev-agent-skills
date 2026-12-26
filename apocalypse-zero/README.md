@@ -13,7 +13,8 @@ day/night + weather, and versioned saves.
 1. Install Unity Hub, then **Unity 6000.3.30f1** with **Android Build Support**
    (SDK/NDK + OpenJDK).
 2. Open this folder (`apocalypse-zero`) in Unity. Wait for import.
-3. Menu: **Apocalypse Zero > Setup URP** (once).
+3. Menu: optional **Apocalypse Zero > Setup URP** (nicer lighting; the game
+   renders on the Built-in pipeline without it).
 4. Open `Assets/Scenes/Bootstrap.unity` and press **Play**.
 
 > If the scene ever looks empty or fails to open (e.g. after a version
@@ -138,9 +139,19 @@ a machine with Unity installed.
 
 ## Build an APK
 
+**No Unity on your PC?** Let GitHub build it:
+**[`docs/CI_APK.md`](docs/CI_APK.md)** — add your Unity licence as a repo secret,
+press *Actions → Android APK → Run workflow*, download the artifact.
+
+Locally:
+
 ```bash
 UNITY=/path/to/Unity ./Tools/build_android.sh
 # or in the editor: Apocalypse Zero > Build Android APK
 ```
 
-Output: `Builds/APOCALYPSE_ZERO.apk`. No APK is committed to this repo.
+Output: `build/Android/APOCALYPSE_ZERO.apk` (CI) or
+`Builds/APOCALYPSE_ZERO.apk` (editor menu). No APK is committed to this repo.
+
+The game ships on Unity's **Built-in pipeline** (Standard shader) so a fresh
+clone and a CI build render immediately; *Setup URP* is optional.

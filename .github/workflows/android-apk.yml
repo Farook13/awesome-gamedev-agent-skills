@@ -1,0 +1,81 @@
+name: Android APK
+
+# Builds the installable APK in the cloud, so you do not need Unity on your PC.
+#
+# One-time setup (repo → Settings → Secrets and variables → Actions):
+#   UNITY_LICENSE  – contents of your Unity .ulf licence file   (Personal)
+#     ...or all three of UNITY_EMAIL / UNITY_PASSWORD / UNITY_SERIAL (Plus/Pro)
+# See apocalypse-zero/docs/CI_APK.md for how to get the .ulf file.
+
+on:
+  workflow_dispatch:
+    inputs:
+      unity_version:
+        description: "Unity version (auto = read ProjectSettings/ProjectVersion.txt)"
+        required: false
+        default: auto
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK (Android, ARM64, IL2CPP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # Unity + Android toolchains need ~20 GB; the runner image ships a lot of
+      # preinstalled SDKs we do not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: apocalypse-zero/Library
+          key: Library-Android-${{ github.sha }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Build APK
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: apocalypse-zero
+          targetPlatform: Android
+          unityVersion: ${{ github.event.inputs.unity_version || 'auto' }}
+          # Configures Android (min SDK 24, ARM64 only, IL2CPP, landscape,
+          # Vulkan+GLES3), registers the Bootstrap scene and exports the APK.
+          buildMethod: ApocalypseZero.Editor.SceneBuilder.BuildAndroidCI
+          allowDirtyBuild: true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: APOCALYPSE_ZERO-apk
+          path: |
+            apocalypse-zero/build/**/*.apk
+            apocalypse-zero/Builds/*.apk
+          if-no-files-found: error
+
+  # A second, signed-capable build is only needed for Play Store uploads.
+  # Uncomment and add the ANDROID_* secrets to enable it.
+  #
+  #  aab:
+  #    ...

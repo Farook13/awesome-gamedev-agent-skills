@@ -1,5 +1,9 @@
 # Play APOCALYPSE ZERO on an Android phone — step by step
 
+**In a hurry / no Unity?** `.github/workflows/android-apk.yml` builds the APK
+in GitHub Actions for you — see [`CI_APK.md`](CI_APK.md). The rest of this guide
+is the manual, local route.
+
 **Read this first:** this repository contains the *game source*, not a
 ready-made APK. An APK only exists after **you** build it on a PC with Unity
 installed (the sandbox that wrote this code has no Unity and no Android SDK, so
@@ -84,10 +88,11 @@ locks break Unity imports).
 
 The menu bar now has an **Apocalypse Zero** menu.
 
-1. **`Apocalypse Zero → Setup URP`**
-   Creates the Universal Render Pipeline asset in `Assets/Settings/` and assigns
-   it to Graphics + all quality levels. Without this the game renders unlit /
-   black-ish on some devices.
+1. **`Apocalypse Zero → Setup URP (optional)`**
+   Switches the project to URP for nicer lighting. **You can skip it**: the game
+   ships on the Built-in pipeline with the Standard shader, which is included in
+   player builds and therefore guaranteed to render (URP shaders found only at
+   runtime can be stripped from a build).
 2. **`Apocalypse Zero → Build Bootstrap Scene`**
    Regenerates `Assets/Scenes/Bootstrap.unity` and registers it in Build
    Settings. The repo ships that scene, but regenerating guarantees a clean copy

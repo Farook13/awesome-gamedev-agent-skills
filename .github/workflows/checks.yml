@@ -1,0 +1,40 @@
+name: Project checks
+
+# Runs the offline verification suites (no Unity, no licence needed) on every
+# push and pull request. These are the same checks you can run locally with
+# `cd apocalypse-zero && ./Tools/run_checks.sh`.
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "apocalypse-zero/**"
+      - ".github/workflows/checks.yml"
+  pull_request:
+    paths:
+      - "apocalypse-zero/**"
+      - ".github/workflows/checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: C#, data, saves, Android config, links
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install parser (for the C# syntax/link suites)
+        run: pip install --quiet tree-sitter tree-sitter-c-sharp
+
+      - name: Run all suites
+        working-directory: apocalypse-zero
+        run: ./Tools/run_checks.sh

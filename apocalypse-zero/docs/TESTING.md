@@ -21,6 +21,18 @@
 What these suites **cannot** prove: rendering, physics, input, audio, frame
 rate, or that the game is fun. That needs Unity.
 
+## Continuous integration
+
+Two workflows live at the repo root:
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `.github/workflows/checks.yml` | push / PR touching `apocalypse-zero/**` | installs tree-sitter and runs every suite below on Ubuntu |
+| `.github/workflows/android-apk.yml` | manual (`workflow_dispatch`) or a `v*` tag | builds the real Android APK with game-ci and uploads it as an artifact |
+
+Enabling the APK job needs one Unity licence secret — see
+[`CI_APK.md`](CI_APK.md).
+
 ## Play-mode checklist (Unity 6000.3.30f1)
 
 Boot / lobby

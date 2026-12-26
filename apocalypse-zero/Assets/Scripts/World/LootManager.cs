@@ -41,7 +41,7 @@ namespace ApocalypseZero.World
             var mesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             mesh.transform.SetParent(go.transform, false);
             mesh.transform.localScale = Vector3.one * 0.3f;
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
             mat.color = Color.green;
             mesh.GetComponent<Renderer>().material = mat;
             var col = go.AddComponent<SphereCollider>();

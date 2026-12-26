@@ -46,10 +46,16 @@ namespace ApocalypseZero.Editor
 
             UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
             Debug.Log("[SceneBuilder] Bootstrap scene built at " + ScenePath);
         }
 
-        [MenuItem("Apocalypse Zero/Setup URP")]
+        /// <summary>
+        /// Optional: switch the project to the Universal Render Pipeline. The
+        /// game renders on the Built-in pipeline out of the box (Standard
+        /// shader), which is what guarantees a fresh clone / CI build renders.
+        /// </summary>
+        [MenuItem("Apocalypse Zero/Setup URP (optional)")]
         public static void SetupURP()
         {
             Directory.CreateDirectory(SettingsDir);
@@ -116,6 +122,41 @@ namespace ApocalypseZero.Editor
             AssetDatabase.SaveAssets();
             Debug.Log("[SceneBuilder] Android configured: com.apocalypsezero.game, minSdk 24, "
                       + "target SDK automatic, ARM64 only, IL2CPP, landscape, Vulkan+GLES3.");
+        }
+
+        /// <summary>
+        /// Headless entry point used by GitHub Actions (game-ci):
+        /// configures Android, guarantees the Bootstrap scene is in the build
+        /// list, exports the APK to build/Android/ and fails the process on error.
+        /// </summary>
+        public static void BuildAndroidCI()
+        {
+            ConfigureAndroid();
+
+            if (!File.Exists(ScenePath)) BuildBootstrapScene();
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+
+            Directory.CreateDirectory("build/Android");
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "build/Android/APOCALYPSE_ZERO.apk",
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            };
+
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            var summary = report.summary;
+            Debug.Log("[SceneBuilder] CI build " + summary.result
+                      + " size=" + (summary.totalSize / (1024 * 1024)) + "MB"
+                      + " errors=" + summary.totalErrors);
+
+            if (summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("[SceneBuilder] CI build failed: " + summary.result);
+                EditorApplication.Exit(1);
+            }
+            EditorApplication.Exit(0);
         }
 
         [MenuItem("Apocalypse Zero/Build Android APK")]

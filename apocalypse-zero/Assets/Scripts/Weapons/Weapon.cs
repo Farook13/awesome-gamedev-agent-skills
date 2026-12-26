@@ -183,7 +183,7 @@ namespace ApocalypseZero.Weapons
             var mesh = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             mesh.transform.SetParent(go.transform, false);
             mesh.transform.localScale = Vector3.one * 0.15f;
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
             mat.color = Color.yellow;
             mesh.GetComponent<Renderer>().material = mat;
             Destroy(go, proj.life + 0.5f);
@@ -280,7 +280,7 @@ namespace ApocalypseZero.Weapons
         {
             if (impactMaterial == null)
             {
-                impactMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+                impactMaterial = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
                 impactMaterial.color = new Color(1f, 0.6f, 0.2f);
             }
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);

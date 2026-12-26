@@ -135,9 +135,9 @@ namespace ApocalypseZero.AI
             body.transform.SetParent(transform, false);
             if (sharedBodyMat == null)
             {
-                sharedBodyMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                sharedBodyMat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
                 sharedBodyMat.color = new Color(0.4f, 0.5f, 0.35f);
-                sharedEyeMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+                sharedEyeMat = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
                 sharedEyeMat.color = Color.red;
             }
             var mat = sharedBodyMat;

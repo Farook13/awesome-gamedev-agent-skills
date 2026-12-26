@@ -29,7 +29,7 @@ namespace ApocalypseZero.World
             box.transform.SetParent(transform, false);
             box.transform.localPosition = Vector3.up * 0.5f;
             box.transform.localScale = new Vector3(1.2f, 1f, 0.8f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             mat.color = new Color(0.5f, 0.4f, 0.2f);
             box.GetComponent<Renderer>().material = mat;
         }

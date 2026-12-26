@@ -96,7 +96,7 @@ namespace ApocalypseZero.World
                 wall.transform.SetParent(go.transform, false);
                 wall.transform.localScale = new Vector3(3f, 1.5f, 0.4f);
                 wall.transform.localPosition = Vector3.up * 0.75f;
-                var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
                 mat.color = new Color(0.6f, 0.5f, 0.3f);
                 wall.GetComponent<Renderer>().material = mat;
             }
@@ -106,7 +106,7 @@ namespace ApocalypseZero.World
                 plate.transform.SetParent(go.transform, false);
                 plate.transform.localScale = new Vector3(3f, 0.2f, 3f);
                 plate.transform.localPosition = Vector3.up * 0.1f;
-                var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+                var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
                 mat.color = Color.gray;
                 plate.GetComponent<Renderer>().material = mat;
                 var spikes = go.AddComponent<SpikeTrap>();

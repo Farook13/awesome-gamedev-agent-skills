@@ -22,7 +22,7 @@ namespace ApocalypseZero.World
 
         public void BuildMesh()
         {
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             mat.color = new Color(0.3f, 0.3f, 0.35f);
 
             var baseMesh = GameObject.CreatePrimitive(PrimitiveType.Cylinder);

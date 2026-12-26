@@ -24,7 +24,7 @@ namespace ApocalypseZero.Weapons
             top.transform.SetParent(transform, false);
             top.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             top.transform.localScale = new Vector3(2f, 0.15f, 1f);
-            var mat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            var mat = new Material(ApocalypseZero.Core.MaterialFactory.LitShader);
             mat.color = new Color(0.45f, 0.35f, 0.2f);
             top.GetComponent<Renderer>().material = mat;
             for (int i = -1; i <= 1; i += 2)
@@ -40,7 +40,7 @@ namespace ApocalypseZero.Weapons
             glow.transform.SetParent(transform, false);
             glow.transform.localPosition = new Vector3(0f, 1.3f, 0f);
             glow.transform.localScale = Vector3.one * 0.15f;
-            var glowMat = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color"));
+            var glowMat = new Material(ApocalypseZero.Core.MaterialFactory.UnlitShader);
             glowMat.color = Color.cyan;
             glow.GetComponent<Renderer>().material = glowMat;
         }

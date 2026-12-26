@@ -38,10 +38,12 @@ namespace ApocalypseZero.World
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(60f, 1f, 60f);
             var renderer = go.GetComponent<ParticleSystemRenderer>();
+            // Particles/Unlit when URP is active, otherwise the built-in unlit
+            // shader (which is guaranteed to exist in a player build).
             var rainShader = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                             ?? Shader.Find("Universal Render Pipeline/Unlit")
-                             ?? Shader.Find("Unlit/Color");
+                             ?? ApocalypseZero.Core.MaterialFactory.UnlitShader;
             renderer.material = new Material(rainShader);
+            ApocalypseZero.Core.MaterialFactory.MakeTransparent(renderer.material);
             renderer.material.color = new Color(0.6f, 0.7f, 0.9f, 0.5f);
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
             renderer.lengthScale = 0.5f;
