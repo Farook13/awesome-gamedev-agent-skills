@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1c26">
+<title>THE FORGOTTEN ISLAND — Browser Survival</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏝️</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./assets/vendor/three.module.min.js",
+  "three/addons/": "./assets/vendor/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="damage-vignette"></div>
+<div id="water-overlay"></div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="compass-wrap"><canvas id="compass" width="320" height="34"></canvas></div>
+  <div id="region-label">Shipwreck Beach</div>
+
+  <div id="stats">
+    <div class="stat"><span class="s-icon">❤️</span><div class="bar"><div id="bar-health" class="fill hp"></div></div><span id="num-health" class="s-num">100</span></div>
+    <div class="stat"><span class="s-icon">🍗</span><div class="bar"><div id="bar-hunger" class="fill"></div></div><span id="num-hunger" class="s-num">100</span></div>
+    <div class="stat"><span class="s-icon">💧</span><div class="bar"><div id="bar-thirst" class="fill"></div></div><span id="num-thirst" class="s-num">100</span></div>
+    <div class="stat"><span class="s-icon">⚡</span><div class="bar"><div id="bar-energy" class="fill"></div></div><span id="num-energy" class="s-num">100</span></div>
+    <div id="clock">☀️ Day 1 · 08:00</div>
+  </div>
+
+  <div id="side-buttons">
+    <button class="hud-btn" id="btn-inventory" title="Inventory (I)">🎒</button>
+    <button class="hud-btn" id="btn-craft" title="Crafting (C)">🔨</button>
+    <button class="hud-btn" id="btn-build" title="Build (B)">🏕️</button>
+    <button class="hud-btn" id="btn-map" title="Map (M)">🗺️</button>
+    <button class="hud-btn" id="btn-journal" title="Journal (J)">📖</button>
+    <button class="hud-btn" id="btn-sound" title="Sound on/off">🔊</button>
+    <button class="hud-btn" id="btn-pause" title="Pause (Esc)">⏸️</button>
+  </div>
+
+  <canvas id="minimap" width="170" height="170"></canvas>
+
+  <div id="quest-tracker">
+    <div id="quest-chapter">CHAPTER ONE</div>
+    <div id="quest-title">Gather wood</div>
+    <div id="quest-hint"></div>
+    <div id="quest-dist"></div>
+  </div>
+
+  <div id="weapon-bar"></div>
+  <div id="tool-tip"></div>
+  <div id="interact-prompt" class="hidden"><span class="key">E</span><span id="interact-label">Gather</span></div>
+  <div id="build-prompt" class="hidden">🏗️ Placing… <span class="key">Click / Tap ⚔</span> build · <span class="key">R</span>/<span class="key">E</span> rotate · <span class="key">B</span> cancel</div>
+  <div id="event-banner" class="hidden"></div>
+  <div id="toast"></div>
+
+  <div id="boss-bar" class="hidden">
+    <div id="boss-name">💠 THE GUARDIAN 💠</div>
+    <div class="boss-track"><div id="boss-fill"></div></div>
+    <div id="boss-sub">Destroy the energy pylons!</div>
+  </div>
+
+  <div id="dialogue" class="hidden">
+    <div id="dlg-speaker">ALEX</div>
+    <div id="dlg-text"></div>
+    <div id="dlg-next">E / tap ▶</div>
+  </div>
+
+  <!-- touch controls -->
+  <div id="touch-controls" class="hidden">
+    <div id="joystick"><div id="joystick-nub"></div></div>
+    <div id="touch-buttons">
+      <button class="t-btn big" id="t-attack">⚔️</button>
+      <button class="t-btn" id="t-interact">E</button>
+      <button class="t-btn" id="t-jump">⬆️</button>
+      <button class="t-btn" id="t-sprint">🏃</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL (inventory/craft/build/map/journal/settings) ============ -->
+<div id="modal" class="hidden">
+  <div id="modal-card">
+    <div id="modal-head"><span id="modal-title">Inventory</span><button id="modal-close">✕</button></div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<!-- ============ CINEMATIC ============ -->
+<div id="cinematic" class="hidden">
+  <div class="cine-bar top"></div><div class="cine-bar bottom"></div>
+  <div id="cine-text-wrap"><div id="cine-speaker"></div><div id="cine-text"></div><div id="cine-hint">click / press E to continue · hold to skip ▸▸</div></div>
+</div>
+
+<!-- ============ MENU ============ -->
+<div id="menu">
+  <div id="menu-bg"></div>
+  <div id="menu-panel">
+    <div id="game-logo">🏝️</div>
+    <h1>THE FORGOTTEN<br><span>ISLAND</span></h1>
+    <p class="tagline">Pacific Ocean · 2045<br>Shipwrecked. Alone. Something is living beneath the island.</p>
+    <div class="menu-btns">
+      <button id="btn-new" class="menu-btn primary">▶ NEW SURVIVAL</button>
+      <button id="btn-continue" class="menu-btn hidden">↻ CONTINUE</button>
+      <button id="btn-how" class="menu-btn">🎮 HOW TO PLAY</button>
+      <button id="btn-settings-menu" class="menu-btn">⚙️ SETTINGS</button>
+    </div>
+    <div id="menu-info">Open-world survival · crafting · building · weather · day/night<br>PC + Mobile browser · headphones recommended 🎧</div>
+    <div id="menu-how" class="hidden"></div>
+  </div>
+</div>
+
+<!-- ============ PAUSE / DEATH / ENDING ============ -->
+<div id="pause-screen" class="overlay hidden">
+  <div class="overlay-card"><h2>⏸️ PAUSED</h2>
+    <button class="menu-btn primary" id="btn-resume">▶ RESUME</button>
+    <button class="menu-btn" id="btn-save">💾 SAVE</button>
+    <button class="menu-btn" id="btn-quit">✕ SAVE &amp; QUIT TO MENU</button>
+  </div>
+</div>
+<div id="death-screen" class="overlay hidden">
+  <div class="overlay-card"><h2>💀 YOU DIDN’T SURVIVE… THIS TIME</h2><p id="death-cause">The island claims another.</p>
+    <button class="menu-btn primary" id="btn-respawn">↻ WAKE UP AT CAMP</button>
+    <button class="menu-btn" id="btn-death-menu">QUIT TO MENU</button>
+  </div>
+</div>
+<div id="ending-screen" class="overlay hidden">
+  <div class="overlay-card wide"><div id="ending-kicker">THE ENDING</div><h2 id="ending-title">ESCAPE</h2>
+    <div id="ending-lines"></div><div id="ending-tag"></div>
+    <button class="menu-btn primary" id="btn-free-roam">▶ CONTINUE — FREE ROAM SURVIVAL</button>
+  </div>
+</div>
+<div id="fade"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
