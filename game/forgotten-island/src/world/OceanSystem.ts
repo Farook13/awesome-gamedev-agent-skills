@@ -93,10 +93,10 @@ void main(void) {
 
     // Shore foam: a soft band hugging the waterline plus two rolling wave lines.
     float n = noise(vec2(vWorld.x * 0.6 + time * 0.25, vWorld.z * 0.6 - time * 0.2));
-    float shoreFoam = smoothstep(0.9, 0.0, vDepth) * smoothstep(0.25, 0.75, n + 0.35);
+    float shoreFoam = (1.0 - smoothstep(0.0, 0.9, vDepth)) * smoothstep(0.25, 0.75, n + 0.35);
     float waveLine = 0.55 + 0.35 * sin(time * 0.8 + vWorld.x * 0.16 + vWorld.z * 0.1);
-    float rolling = smoothstep(0.22, 0.0, abs(vDepth - waveLine)) * 0.5;
-    float foam = clamp(shoreFoam + rolling * smoothstep(2.2, 0.2, vDepth), 0.0, 0.9);
+    float rolling = (1.0 - smoothstep(0.0, 0.22, abs(vDepth - waveLine))) * 0.5;
+    float foam = clamp(shoreFoam + rolling * (1.0 - smoothstep(0.2, 2.2, vDepth)), 0.0, 0.9);
     color = mix(color, foamColor, foam);
 
     // Fade to the haze colour at the horizon so the sea has no visible edge.
