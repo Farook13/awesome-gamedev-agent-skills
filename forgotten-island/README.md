@@ -59,7 +59,16 @@ streaks) · `wood_planks` · `stone_bricks` (mossy ruins) · `rusted_metal` (mil
 `canvas` (tents/sail) · `palm_leaf` (alpha fronds) · `volcanic` (basalt) · `detail_noise` (terrain
 detail multiply). Terrain colour zones blend sand → grass → dark-forest floor → mud → rock by
 height/slope/region in `world.js`, so the beaches, river banks, Dark Forest and summit all read
-differently. Regenerate anytime:
+differently.
+
+**PBR map set** (`assets/textures/pbr/`, derived procedurally in the generator): every base texture
+also ships a **normal map** (Sobel from the surface height, wrap-tiled), a **roughness map**
+(per-material range, e.g. rusted metal 0.38–0.85 vs sand 0.92+) and an **AO map** (cavity/grime
+from height-vs-blur), all applied in `pbrMaterial()` (`world.js`). The terrain additionally uses
+**runtime tileable value-noise fBm** (`js/noise.js`) for its detail albedo + a Sobel normal map,
+and **baked vertex AO** in the heightfield hollows. Shadows are **soft PCF directional shadows**
+(`PCFSoftShadowMap`, quality-scaled 512/1024/2048 maps, `normalBias` anti-acne) — see
+`configureShadows()` in `world.js`. Regenerate anytime:
 
 ```bash
 pip install Pillow numpy && python3 tools/generate_assets.py

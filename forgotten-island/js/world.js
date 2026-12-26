@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight, groundHeightZone, slopeAt, riverDist, SITES, RIVER_PTS, WATER_Y, noise2, mulberry32, UNDERGROUND_Y } from './terrain.js';
 import { ColliderGrid } from './physics.js';
+import { makeTileableNoiseTexture, heightToNormalTexture } from './noise.js';
 
 const TEX = 'assets/textures/';
 function loadTex(name, rx=1, ry=1){
@@ -14,6 +15,21 @@ function loadTex(name, rx=1, ry=1){
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy=4;
   return t;
 }
+
+// Full PBR material from the procedural map set: colour + normal + roughness + AO.
+// All four maps share the same UV repeat so features line up pixel-for-pixel.
+function pbrMaterial(name, rx, ry, opts={}){
+  const base = name.replace('.png','');
+  const lin = (n)=>{ const t=loadTex(`pbr/${base}_${n}.png`,rx,ry); t.colorSpace=THREE.NoColorSpace; return t; };
+  const normalMap=lin('normal'), roughnessMap=lin('rough'), aoMap=lin('ao');
+  aoMap.channel=0; // use the main UV set (three r160 map channels)
+  void roughnessMap;
+  return new THREE.MeshStandardMaterial(Object.assign({
+    map:loadTex(name,rx,ry), normalMap, roughnessMap, aoMap, aoMapIntensity:0.85,
+    roughness:1.0, normalScale:new THREE.Vector2(opts.ns??0.7, opts.ns??0.7),
+  }, opts.extra||{}));
+}
+
 function canvasSprite(inner, outer){
   const c=document.createElement('canvas'); c.width=c.height=128;
   const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,4,64,64,62);
@@ -45,10 +61,24 @@ export function setupLights(scene){
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048,2048);
   sun.shadow.camera.left=-70; sun.shadow.camera.right=70; sun.shadow.camera.top=70; sun.shadow.camera.bottom=-70;
-  sun.shadow.camera.near=1; sun.shadow.camera.far=320; sun.shadow.bias=-0.0006;
+  sun.shadow.camera.near=1; sun.shadow.camera.far=320;
+  sun.shadow.bias=-0.00035; sun.shadow.normalBias=0.18; sun.shadow.radius=2;
   scene.add(sun); scene.add(sun.target);
   const amb = new THREE.AmbientLight(0x334455, 0.35); scene.add(amb);
   return { hemi, sun, amb };
+}
+// Soft directional shadows (PCFSoft = 3x3 Poisson PCF kernel in three.js).
+// Quality scales the shadow-map resolution; normalBias removes terrain acne.
+export function configureShadows(sun, quality){
+  const size = quality==='high'?2048 : quality==='medium'?1024 : 512;
+  sun.castShadow = quality!=='low';
+  if(sun.shadow.mapSize.x!==size){
+    sun.shadow.mapSize.set(size,size);
+    if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; }
+  }
+  sun.shadow.normalBias = quality==='high'?0.12:0.2;
+  sun.shadow.bias = quality==='high'?-0.00025:-0.0004;
+  sun.shadow.radius = 2; // PCF kernel radius (soft edge spread)
 }
 
 // Sky dome shader: gradient + sun disc + moon + stars, driven by sun elevation.
@@ -92,14 +122,14 @@ export class World {
     this.nodes=[]; this.dynamics=[]; this.placed=[]; this.clouds=[]; this.harvestTrees=[];
     this.time=0;
     this.mats = {
-      sand:  new THREE.MeshStandardMaterial({ map:loadTex('sand.png',60,60), roughness:1 }),
-      bark:  new THREE.MeshStandardMaterial({ map:loadTex('bark.png',1,2), roughness:1 }),
-      rock:  new THREE.MeshStandardMaterial({ map:loadTex('rock.png',2,2), roughness:1, flatShading:true }),
-      planks:new THREE.MeshStandardMaterial({ map:loadTex('wood_planks.png',2,2), roughness:0.9 }),
-      brick: new THREE.MeshStandardMaterial({ map:loadTex('stone_bricks.png',3,3), roughness:1 }),
-      metal: new THREE.MeshStandardMaterial({ map:loadTex('rusted_metal.png',2,2), roughness:0.75, metalness:0.45 }),
-      canvas:new THREE.MeshStandardMaterial({ map:loadTex('canvas.png',2,2), roughness:1 }),
-      basalt:new THREE.MeshStandardMaterial({ map:loadTex('volcanic.png',3,3), roughness:1, flatShading:true }),
+      sand:  pbrMaterial('sand.png',60,60,{ns:0.5}),
+      bark:  pbrMaterial('bark.png',1,2,{ns:0.9}),
+      rock:  pbrMaterial('rock.png',2,2,{ns:0.9, extra:{flatShading:true}}),
+      planks:pbrMaterial('wood_planks.png',2,2,{ns:0.55}),
+      brick: pbrMaterial('stone_bricks.png',3,3,{ns:0.8}),
+      metal: pbrMaterial('rusted_metal.png',2,2,{ns:0.4, extra:{metalness:0.55}}),
+      canvas:pbrMaterial('canvas.png',2,2,{ns:0.3}),
+      basalt:pbrMaterial('volcanic.png',3,3,{ns:1.0, extra:{flatShading:true}}),
       leaf:  new THREE.MeshStandardMaterial({ map:loadTex('palm_leaf.png'), alphaTest:0.45, side:THREE.DoubleSide, roughness:1 }),
       flame: new THREE.SpriteMaterial({ map:flameTex(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }),
       glow:  new THREE.SpriteMaterial({ map:glowTex(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }),
@@ -128,8 +158,20 @@ export class World {
     const cSand=new THREE.Color(0xe2c88f), cWet=new THREE.Color(0xb99a68), cGrass=new THREE.Color(0x74a84e),
           cForest=new THREE.Color(0x3f6128), cRock=new THREE.Color(0x8a857a), cDark=new THREE.Color(0x2c3a26),
           cMud=new THREE.Color(0x7d6242), cBasalt=new THREE.Color(0x3c3838), cPeak=new THREE.Color(0xbdb6a4), tmp=new THREE.Color();
+    // Baked vertex AO: a vertex lower than its grid neighbours sits in a hollow -> darkened.
+    const heights=new Float32Array(pos.count);
+    for(let i=0;i<pos.count;i++){ const h=groundHeight(pos.getX(i),pos.getZ(i)); heights[i]=h; pos.setY(i,h); }
+    const STRIDE=SEG+1; const aoArr=new Float32Array(pos.count);
     for(let i=0;i<pos.count;i++){
-      const x=pos.getX(i), z=pos.getZ(i); const h=groundHeight(x,z); pos.setY(i,h);
+      const ix=i%STRIDE, iy=(i/STRIDE)|0;
+      let sum=0,cnt=0;
+      if(ix>0){sum+=heights[i-1];cnt++;} if(ix<SEG){sum+=heights[i+1];cnt++;}
+      if(iy>0){sum+=heights[i-STRIDE];cnt++;} if(iy<SEG){sum+=heights[i+STRIDE];cnt++;}
+      const cavity=(sum/Math.max(1,cnt))-heights[i]; // >0 in hollows/valleys
+      aoArr[i]=Math.max(0.62, Math.min(1.06, 1-cavity*0.16));
+    }
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i), z=pos.getZ(i); const h=heights[i];
       const d=Math.hypot(x,z); const sl=slopeAt(x,z); const n=noise2(x*0.5,z*0.5)*0.5+0.5;
       tmp.copy(cSand);
       if(h<0.55) tmp.copy(cWet);
@@ -153,11 +195,15 @@ export class World {
       tmp.lerp(volW>0.4?cBasalt:cRock, rockiness);
       if(h>30) tmp.lerp(cPeak, smoothstep(30,38,h)*0.7);
       // patchiness
-      const v=0.9+n*0.2; colors[i*3]=tmp.r*v; colors[i*3+1]=tmp.g*v; colors[i*3+2]=tmp.b*v;
+      const v=(0.9+n*0.2)*aoArr[i]; colors[i*3]=tmp.r*v; colors[i*3+1]=tmp.g*v; colors[i*3+2]=tmp.b*v;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
     geo.computeVertexNormals();
-    const mat=new THREE.MeshStandardMaterial({ vertexColors:true, map:loadTex('detail_noise.png',90,90), roughness:1 });
+    // Runtime tileable procedural noise (js/noise.js) as detail albedo + Sobel normal map.
+    const noiseTex=makeTileableNoiseTexture({size:256,seed:2045,octaves:5,base:0.82,amp:0.18,repeat:90});
+    const terrainNormal=heightToNormalTexture(noiseTex,1.4);
+    const mat=new THREE.MeshStandardMaterial({ vertexColors:true, map:noiseTex, normalMap:terrainNormal,
+      normalScale:new THREE.Vector2(0.32,0.32), roughness:1 });
     const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; m.name='terrain'; this.scene.add(m);
     this.terrain=m;
   }

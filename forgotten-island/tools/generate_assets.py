@@ -137,11 +137,56 @@ leaf.save(f"{TEX}/palm_leaf.png"); print(' tex palm_leaf.png')
 im = speckle((58,54,54), [(40,38,38),(78,72,68),(96,60,44),(30,28,28)], 9000, 5)
 im.save(f"{TEX}/volcanic.png")
 
-# --- detail noise (terrain multiply detail)
-a = rng.random((S,S))
-from PIL import ImageFilter
-im = Image.fromarray(((a*0.30+0.72)*255).astype(np.uint8)).resize((S,S), Image.BILINEAR).filter(ImageFilter.GaussianBlur(1))
-im.convert('RGB').save(f"{TEX}/detail_noise.png")
+# --- detail noise (terrain multiply detail) — TILEABLE procedural noise via FFT smoothing
+def fft_blur(a, sigma):
+    fy = np.fft.fftfreq(a.shape[0])[:,None]; fx = np.fft.rfftfreq(a.shape[1])[None,:]
+    kern = np.exp(-2*(np.pi**2)*(sigma**2)*(fx**2+fy**2))
+    return np.fft.irfft2(np.fft.rfft2(a)*kern, s=a.shape)
+def tileable_field():
+    f = np.zeros((S,S))
+    for sigma,w in [(26,1.0),(12,0.55),(6,0.3),(3,0.16),(1.4,0.08)]:
+        b = fft_blur(rng.random((S,S)), sigma)
+        f += w*(b-b.min())/max(1e-6,(b.max()-b.min()))
+    return f/f.max()
+field = tileable_field()
+Image.fromarray(((field*0.30+0.70)*255).astype(np.uint8)).convert('RGB').save(f"{TEX}/detail_noise.png")
+print(' tex detail_noise.png (tileable FFT noise)')
+
+
+# ---------- PBR maps derived procedurally from each base texture ----------
+# height (texture luminance, FFT-smoothed) -> Sobel normal map (tileable via np.roll wrap),
+# cavity AO (height vs blurred height = grime in grooves/crevices), roughness (inverted
+# luminance within a per-material range + tileable noise variation).
+PBR_DIR = os.path.join(TEX, "pbr"); os.makedirs(PBR_DIR, exist_ok=True)
+def height_to_normal(h, strength=1.6):
+    dx = (np.roll(h,-1,axis=1)-np.roll(h,1,axis=1))/2.0
+    dy = (np.roll(h,-1,axis=0)-np.roll(h,1,axis=0))/2.0
+    # Sobel smoothing across the tangent axis
+    dx = (np.roll(dx,-1,axis=0)+2*dx+np.roll(dx,1,axis=0))/4.0
+    dy = (np.roll(dy,-1,axis=1)+2*dy+np.roll(dy,1,axis=1))/4.0
+    nx, ny, nz = -dx*strength*9.0, dy*strength*9.0, np.ones_like(h)  # per-pixel gradients are tiny; scale up
+    ln = np.sqrt(nx*nx+ny*ny+nz*nz)
+    n = np.stack([(nx/ln)*0.5+0.5,(ny/ln)*0.5+0.5,(nz/ln)*0.5+0.5],axis=-1)
+    return (n*255).astype(np.uint8)
+def cavity_ao(h):
+    blurred = fft_blur(h, 3.0)
+    ao = np.clip(0.42 + h*0.72 + (h-blurred)*1.5, 0.22, 1.0)
+    return (ao*255).astype(np.uint8)
+PBR_PARAMS = {  # name: (rough_min, rough_max, normal_strength)
+  'sand':(0.92,1.00,1.1),'grass':(0.85,1.00,1.5),'forest_floor':(0.90,1.00,1.4),
+  'rock':(0.72,1.00,2.2),'bark':(0.85,1.00,2.4),'wood_planks':(0.68,0.97,1.8),
+  'stone_bricks':(0.80,1.00,2.0),'rusted_metal':(0.38,0.85,1.2),'canvas':(0.88,1.00,0.7),
+  'volcanic':(0.85,1.00,2.4),'detail_noise':(0.90,1.00,1.0),
+}
+noise_var = tileable_field()
+for name,(rmin,rmax,nstr) in PBR_PARAMS.items():
+    base = np.asarray(Image.open(os.path.join(TEX,f"{name}.png")).convert('L')).astype(np.float32)/255.0
+    h = fft_blur(base, 1.2); h = (h-h.min())/max(1e-6,(h.max()-h.min()))
+    Image.fromarray(height_to_normal(h,nstr)).save(os.path.join(PBR_DIR,f"{name}_normal.png"))
+    Image.fromarray(cavity_ao(h)).convert('RGB').save(os.path.join(PBR_DIR,f"{name}_ao.png"))
+    rough = np.clip(rmax-(h*(rmax-rmin)) + (noise_var-0.5)*0.10, 0.05, 1.0)
+    Image.fromarray((rough*255).astype(np.uint8)).convert('RGB').save(os.path.join(PBR_DIR,f"{name}_rough.png"))
+    print(f' pbr {name}: normal+ao+rough')
 
 # ---------- AUDIO (16-bit WAV, synthesized, loop-friendly) ----------
 def write_wav(name, samples, sr=22050):

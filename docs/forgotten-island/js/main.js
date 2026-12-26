@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { groundHeight, groundHeightZone, riverDist, regionAt, slopeAt, WATER_Y, UNDERGROUND_Y, RIVER_PTS } from './terrain.js';
 import { ITEMS, RECIPES, BUILDINGS, WEAPON_ORDER } from './items.js';
 import { INTRO, CHAPTER_TITLES, DIALOGUES, RECORDINGS, ENDINGS, QUESTS } from './story.js';
-import { World, setupLights, createSky } from './world.js';
+import { World, setupLights, createSky, configureShadows } from './world.js';
 import { Creature, Sarah, Birds, RiverFish, Guardian, makeHumanMesh, animateHuman } from './creatures.js';
 import { SoundEngine } from './audio.js';
 import { ColliderGrid, stepActor, Projectiles, separation } from './physics.js';
@@ -1063,7 +1063,7 @@ function setQuality(q){
   G.settings.quality=q;
   const pr = q==='low'?1 : q==='medium'?Math.min(devicePixelRatio,1.5) : Math.min(devicePixelRatio,2);
   renderer.setPixelRatio(pr);
-  lights.sun.castShadow = q!=='low';
+  configureShadows(lights.sun, q); // soft PCF shadows, resolution by quality
   renderer.shadowMap.enabled = true;
 }
 
