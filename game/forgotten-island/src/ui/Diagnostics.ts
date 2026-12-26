@@ -27,6 +27,7 @@ export class Diagnostics {
     private readonly messages: string[] = [];
     private visible = false;
     private lastReport = "";
+    private frameDump: string[] = [];
 
     constructor(
         private readonly engine: AbstractEngine,
@@ -44,9 +45,14 @@ export class Diagnostics {
         document.body.appendChild(this.panel);
 
         window.addEventListener("keydown", (event) => {
-            if (event.code !== "F3") return;
-            event.preventDefault();
-            this.toggle();
+            if (event.code === "F3") {
+                event.preventDefault();
+                this.toggle();
+            }
+            if (event.code === "F6") {
+                event.preventDefault();
+                void this.captureFrame();
+            }
         });
 
         this.engine.onEffectErrorObservable.add((info) => {
@@ -65,6 +71,69 @@ export class Diagnostics {
         // system's material never became ready, surface it without waiting for
         // the player to guess that F3 exists.
         window.setTimeout(() => this.selfCheck(), 5000);
+    }
+
+    /**
+     * Reads the framebuffer back and prints it as an ASCII luminance map (F6).
+     * When someone reports "the screen is a flat colour" from a machine I cannot
+     * open DevTools on, this shows whether the frame really is flat, and whether
+     * anything (HUD-free) is drawn at all.
+     */
+    public async captureFrame(): Promise<void> {
+        if (!this.visible) this.toggle();
+        const engine = this.engine as unknown as {
+            readPixels?: (x: number, y: number, w: number, h: number, a?: boolean, flush?: boolean) => Promise<ArrayBufferView>;
+        };
+        if (!engine.readPixels) {
+            this.report("frame", "readPixels is unavailable on this engine");
+            return;
+        }
+        const w = this.engine.getRenderWidth();
+        const h = this.engine.getRenderHeight();
+        try {
+            const buffer = (await engine.readPixels(0, 0, w, h, false, true)) as Uint8Array;
+            const cols = 40;
+            const rows = 16;
+            const ramp = " .:-=+*#%@";
+            const lines: string[] = [`frame dump ${w}x${h} (top row first, ${ramp.length}-step ramp)`];
+            let darkest = 255;
+            let brightest = 0;
+            const hex = (r: number, g: number, b: number) => "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+            for (let row = 0; row < rows; row++) {
+                let line = "";
+                for (let col = 0; col < cols; col++) {
+                    // readPixels is bottom-up; flip so row 0 is the top of the screen.
+                    const x0 = Math.floor((col / cols) * w);
+                    const x1 = Math.floor(((col + 1) / cols) * w);
+                    const yTop = Math.floor(((rows - 1 - row) / rows) * h);
+                    const y1 = Math.floor(((rows - row) / rows) * h);
+                    let sum = 0;
+                    let n = 0;
+                    for (let y = yTop; y < y1; y += 3) {
+                        for (let x = x0; x < x1; x += 3) {
+                            const i = (y * w + x) * 4;
+                            sum += 0.299 * buffer[i] + 0.587 * buffer[i + 1] + 0.114 * buffer[i + 2];
+                            n++;
+                        }
+                    }
+                    const lum = n ? sum / n : 0;
+                    darkest = Math.min(darkest, lum);
+                    brightest = Math.max(brightest, lum);
+                    line += ramp[Math.min(ramp.length - 1, Math.max(0, Math.round((lum / 255) * (ramp.length - 1))))];
+                }
+                lines.push("  " + line);
+            }
+            const centre = (() => {
+                const i = (Math.floor(h / 2) * w + Math.floor(w / 2)) * 4;
+                return hex(buffer[i], buffer[i + 1], buffer[i + 2]);
+            })();
+            lines.push(`  luminance ${darkest.toFixed(0)}..${brightest.toFixed(0)} | centre pixel ${centre}`);
+            this.frameDump = lines;
+            this.lastReport = "";
+            this.refresh();
+        } catch (error) {
+            this.report("frame", `readPixels failed: ${(error as Error).message}`);
+        }
     }
 
     /** Flags the "the world is missing" cases that do not throw anywhere. */
@@ -149,6 +218,31 @@ export class Diagnostics {
                 : "player       missing"
         );
         lines.push(`fog          density=${this.scene.fogDensity.toFixed(4)} color=${this.scene.fogColor.toHexString()}`);
+        // Screen probes: what is actually in front of the camera. Only computed
+        // while the panel is visible (picks are raycasts against ~500 meshes).
+        if (this.visible) {
+            lines.push("");
+            const w = this.engine.getRenderWidth();
+            const h = this.engine.getRenderHeight();
+            const probes: Array<[string, number, number]> = [
+                ["top-centre", 0.5, 0.2],
+                ["left third", 0.3, 0.55],
+                ["centre", 0.5, 0.55],
+                ["right third", 0.72, 0.55],
+                ["bottom", 0.5, 0.9],
+            ];
+            for (const [label, fx, fy] of probes) {
+                const hit = this.scene.pick(fx * w, fy * h) as { pickedMesh?: AbstractMesh; pickedPoint?: Vector3 } | null;
+                const mesh = hit?.pickedMesh;
+                const distance = hit?.pickedPoint && camera ? Vector3.Distance(camera.position, hit.pickedPoint) : 0;
+                lines.push(`probe ${label.padEnd(11)} ${mesh ? `${mesh.name}@${distance.toFixed(1)}m` : "nothing (sky/clear)"}`);
+            }
+            lines.push(`postFX       ${this.scene.postProcessesEnabled ? "on" : "off"} | activeCamera=${camera?.name ?? "none"}`);
+        }
+        if (this.frameDump.length) {
+            lines.push("");
+            lines.push(...this.frameDump);
+        }
         if (this.messages.length) {
             lines.push("");
             lines.push("problems:");

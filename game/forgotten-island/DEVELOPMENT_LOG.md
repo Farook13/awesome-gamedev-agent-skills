@@ -288,3 +288,32 @@ fill with one small dark object, and no terrain, sea, sky, camp or palms.
   "almost nothing is being drawn".
 - Render-loop exceptions are now caught and reported instead of silently
   killing the frame.
+
+### Second report: "WebGL 2, 472 meshes, everything ready, still brown"
+
+The player pressed F3 and sent the report, which ruled out almost everything:
+WebGL 2, 472 meshes (114 active, all ready), terrain/sky/ocean materials ready
+and enabled, camera exactly at the authored pose (alpha 1.57, beta 1.42,
+radius 3.20, y=1.48 above a 0.21 m beach), fog 0.0031, zero errors.
+
+A headless screen probe from that exact pose (6x5 picks through the real
+camera) showed a correct frame: sky in the top rows, the survivor at 3 m,
+beach sand below, driftwood/lean-to at 15 m, a rock at 41 m. So the scene
+graph is right and the *rendering* is wrong -- a post-processing composite
+problem, not missing geometry.
+
+- `SSAO2RenderingPipeline` is now opt-in (`ssao: true`) instead of on by
+  default. It is the only effect that goes through the PrePassRenderer / MRT
+  path, and when that path mis-composites what reaches the screen is the AO
+  buffer itself: a flat, noisy, brown-grey wash with the scene barely visible,
+  which is exactly the reported symptom. Everything else in the grade is a
+  plain post-process.
+- MSAA on the pipeline's render target is off (`samples = 1`, FXAA remains): it
+  is a second suspect for a bad resolve and it was costing frames (the report
+  showed 9 fps at 650x613). Bloom kernel 96 -> 64, grain 5.5 -> 4.2.
+- Added `F4` (cycle full grade -> tone mapping only -> post-processing off) so a
+  post-process bug can be bisected without a rebuild, and `F6` (read the
+  framebuffer back and print it as a 40x16 ASCII luminance map in the F3 panel)
+  so a "flat colour" report can be verified as flat from a machine I cannot
+  open DevTools on. The F3 panel also gained screen probes (mesh name +
+  distance at five points) and a `postFX on/off` line.

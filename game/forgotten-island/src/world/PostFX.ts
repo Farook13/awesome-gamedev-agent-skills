@@ -27,7 +27,10 @@ export function applyCinematicLook(scene: Scene, camera: Camera, opts: PostFXOpt
     const quality = opts.quality ?? "high";
 
     const pipeline = new DefaultRenderingPipeline("islandCinematic", true, scene, [camera]);
-    pipeline.samples = quality === "low" ? 1 : 4;
+    // FXAA does the edge work; MSAA on the pipeline's own render target costs a
+    // lot on integrated GPUs (a 650x613 preview was running at 9 fps) and its
+    // resolve is one more thing that can go wrong on unusual drivers.
+    pipeline.samples = 1;
     pipeline.fxaaEnabled = true;
     pipeline.fxaa.samples = 2;
 
@@ -35,7 +38,7 @@ export function applyCinematicLook(scene: Scene, camera: Camera, opts: PostFXOpt
     pipeline.bloomEnabled = true;
     pipeline.bloomThreshold = 0.82;
     pipeline.bloomWeight = 0.45;
-    pipeline.bloomKernel = 96;
+    pipeline.bloomKernel = 64;
     pipeline.bloomScale = 0.5;
 
     // Gentle sharpen keeps procedural geometry from looking soft after bloom.
@@ -48,7 +51,7 @@ export function applyCinematicLook(scene: Scene, camera: Camera, opts: PostFXOpt
     pipeline.chromaticAberration.aberrationAmount = 14;
     pipeline.chromaticAberration.radialIntensity = 0.75;
     pipeline.grainEnabled = true;
-    pipeline.grain.intensity = 5.5;
+    pipeline.grain.intensity = 4.2;
     pipeline.grain.animated = true;
 
     // Colour grade.
@@ -76,7 +79,12 @@ export function applyCinematicLook(scene: Scene, camera: Camera, opts: PostFXOpt
     curves.shadowsDensity = 10;
     curves.shadowsSaturation = -4;
 
-    if (opts.ssao !== false && quality !== "low") {
+    // SSAO2 is opt-in only. It runs through the PrePassRenderer/MRT path, and
+    // on a real browser that path can leave the composite showing the AO buffer
+    // itself -- a full-screen wash of noisy brown with the scene barely visible
+    // (fps also collapses). The rest of the grade is plain post-processes and is
+    // safe everywhere, so AO is off by default.
+    if (opts.ssao === true && quality !== "low") {
         // Contact shadowing in the crevices where palms meet sand, under the
         // shelter and between the rocks -- flat procedural geometry needs it.
         const ssao = new SSAO2RenderingPipeline("islandSSAO", scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);

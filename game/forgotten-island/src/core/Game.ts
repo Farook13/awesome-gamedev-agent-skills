@@ -30,6 +30,7 @@ import { GameHUD } from "@/ui/GameHUD";
 import { InventoryUI } from "@/ui/InventoryUI";
 import { CraftingUI } from "@/ui/CraftingUI";
 import { Diagnostics } from "@/ui/Diagnostics";
+import type { DefaultRenderingPipeline } from "@babylonjs/core";
 import { BuildingUI } from "@/ui/BuildingUI";
 import { MapUI } from "@/ui/MapUI";
 import { JournalUI } from "@/ui/JournalUI";
@@ -73,6 +74,9 @@ export class Game {
     private inventoryUI!: InventoryUI;
     private craftingUI!: CraftingUI;
     private diagnostics!: Diagnostics;
+    /** Kept so F4 can bisect post-processing problems at runtime. */
+    private cinematicPipeline?: DefaultRenderingPipeline;
+    private postFxMode = 0;
     private buildingUI!: BuildingUI;
     private mapUI!: MapUI;
     private journalUI!: JournalUI;
@@ -268,7 +272,7 @@ export class Game {
         const scene = this.sceneManager.scene;
         const camera = this.playerCamera.camera;
 
-        applyCinematicLook(scene, camera, { quality: "high", ssao: true });
+        this.cinematicPipeline = applyCinematicLook(scene, camera, { quality: "high", ssao: false });
 
         const dayNight = this.sceneManager.dayNight;
         this.sceneManager.ocean.setSun(
@@ -289,6 +293,32 @@ export class Game {
             other.hide();
         }
         if (!wasOpen) panel.show();
+    }
+
+    /**
+     * F4 bisects the visual pipeline without a rebuild: full grade -> tone
+     * mapping only -> no post-processing at all. Post-process bugs (a bad
+     * composite showing an AO buffer, broken MSAA resolve) are otherwise
+     * indistinguishable from "the scene did not build", so being able to strip
+     * the pipeline in one keypress is the fastest way to tell them apart.
+     */
+    private cyclePostFx(): void {
+        const scene = this.sceneManager.scene;
+        const pipeline = this.cinematicPipeline;
+        this.postFxMode = (this.postFxMode + 1) % 3;
+        const names = ["Full grade", "Tone mapping only", "Post-processing off"];
+
+        scene.postProcessesEnabled = this.postFxMode !== 2;
+        if (pipeline) {
+            const full = this.postFxMode === 0;
+            pipeline.bloomEnabled = full;
+            pipeline.sharpenEnabled = full;
+            pipeline.chromaticAberrationEnabled = full;
+            pipeline.grainEnabled = full;
+            pipeline.imageProcessing.vignetteEnabled = full;
+            pipeline.imageProcessing.colorCurvesEnabled = full;
+        }
+        gameEvents.emit("ui:toast", { message: `F4 — ${names[this.postFxMode]}` });
     }
 
     private surfaceAt(x: number, z: number): "sand" | "grass" | "rock" | "water" {
@@ -465,6 +495,13 @@ export class Game {
     }
 
     private wireEvents(): void {
+        window.addEventListener("keydown", (event) => {
+            if (event.code === "F4" && this.state.is(GameStateName.Playing)) {
+                event.preventDefault();
+                this.cyclePostFx();
+            }
+        });
+
         gameEvents.on("crafting:crafted", ({ itemId }) => this.craftedFlags.add(itemId));
         gameEvents.on("survival:died", ({ cause }) => {
             this.state.set(GameStateName.Dead);
