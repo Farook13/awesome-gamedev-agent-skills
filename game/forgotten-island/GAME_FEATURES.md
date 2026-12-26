@@ -72,8 +72,8 @@ playable, integrated. 🟡 = partially implemented. ⬜ = not started yet.
 
 **Desktop**: WASD move · Mouse look (click canvas to lock pointer) · Shift
 sprint · Space jump · C crouch · E interact · F use equipped tool ·
-1-9/0 select hotbar slot · I inventory · B build · M map · J journal ·
-Esc pause.
+1-9/0 select hotbar slot · I inventory · K crafting (also a button in the
+inventory) · B build · M map · J journal · Esc pause.
 
 **Mobile**: left virtual joystick to move, drag right half of the screen to
 look, on-screen buttons for jump/sprint/crouch/interact/use-tool, icon

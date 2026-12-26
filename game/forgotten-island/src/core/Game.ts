@@ -265,6 +265,19 @@ export class Game {
         );
     }
 
+    /**
+     * Panels are mutually exclusive: opening one closes the rest, and pressing
+     * the same key again closes it. Without this, pressing I then B left two
+     * panels stacked and the pointer-lock state ambiguous.
+     */
+    private openPanel(panel: { isOpen(): boolean; show(): void; hide(): void }): void {
+        const wasOpen = panel.isOpen();
+        for (const other of [this.inventoryUI, this.craftingUI, this.buildingUI, this.mapUI, this.journalUI]) {
+            other.hide();
+        }
+        if (!wasOpen) panel.show();
+    }
+
     private surfaceAt(x: number, z: number): "sand" | "grass" | "rock" | "water" {
         const biome = this.sceneManager.terrain.getBiomeAt(x, z);
         if (biome === Biome.Ocean) return "water";
@@ -322,6 +335,11 @@ export class Game {
             (index) => this.equipItem(index)
         );
         this.craftingUI = new CraftingUI(this.crafting);
+        // The inventory panel links straight to crafting -- otherwise the
+        // crafting screen is unreachable without knowing the K shortcut.
+        document.getElementById("btn-open-crafting")?.addEventListener("click", () => {
+            if (this.state.is(GameStateName.Playing)) this.openPanel(this.craftingUI);
+        });
         this.buildingUI = new BuildingUI(this.inventory, (pieceId) => this.buildingManager.beginPlacement(pieceId));
         this.mapUI = new MapUI(
             this.sceneManager.terrain.heightmap,
@@ -361,10 +379,11 @@ export class Game {
         });
 
         this.input.setCallbacks({
-            inventory: () => this.state.is(GameStateName.Playing) && this.inventoryUI.toggle(),
-            build: () => this.state.is(GameStateName.Playing) && this.buildingUI.toggle(),
-            map: () => this.state.is(GameStateName.Playing) && this.mapUI.toggle(),
-            journal: () => this.state.is(GameStateName.Playing) && this.journalUI.toggle(),
+            inventory: () => this.state.is(GameStateName.Playing) && this.openPanel(this.inventoryUI),
+            crafting: () => this.state.is(GameStateName.Playing) && this.openPanel(this.craftingUI),
+            build: () => this.state.is(GameStateName.Playing) && this.openPanel(this.buildingUI),
+            map: () => this.state.is(GameStateName.Playing) && this.openPanel(this.mapUI),
+            journal: () => this.state.is(GameStateName.Playing) && this.openPanel(this.journalUI),
             pause: () => this.togglePause(),
             hotbar: (index) => {
                 if (!this.state.is(GameStateName.Playing)) return;

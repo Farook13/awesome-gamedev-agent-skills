@@ -31,6 +31,7 @@ export class InputManager {
     private onToggleBuild: () => void = () => {};
     private onToggleMap: () => void = () => {};
     private onToggleJournal: () => void = () => {};
+    private onToggleCrafting: () => void = () => {};
     private onTogglePause: () => void = () => {};
     private onSelectHotbar: ((index: number) => void) | null = null;
 
@@ -51,6 +52,7 @@ export class InputManager {
         build: () => void;
         map: () => void;
         journal: () => void;
+        crafting: () => void;
         pause: () => void;
         hotbar?: (index: number) => void;
     }): void {
@@ -59,6 +61,7 @@ export class InputManager {
         this.onToggleBuild = cb.build;
         this.onToggleMap = cb.map;
         this.onToggleJournal = cb.journal;
+        this.onToggleCrafting = cb.crafting;
         this.onTogglePause = cb.pause;
     }
 
@@ -86,6 +89,8 @@ export class InputManager {
             if (e.code === "KeyB") this.onToggleBuild();
             if (e.code === "KeyM") this.onToggleMap();
             if (e.code === "KeyJ") this.onToggleJournal();
+            // Crafting panel: K (and a button inside the inventory panel).
+            if (e.code === "KeyK") this.onToggleCrafting();
             // 1-9 and 0 map onto the ten hotbar slots, like the reference HUD.
             if (e.code.startsWith("Digit")) {
                 const digit = Number(e.code.slice(5));
@@ -224,6 +229,7 @@ export class InputManager {
         bindHoldButton("btn-mobile-inventory", () => this.onToggleInventory?.());
         bindHoldButton("btn-mobile-build", () => this.onToggleBuild());
         bindHoldButton("btn-mobile-map", () => this.onToggleMap());
+        bindHoldButton("btn-mobile-craft", () => this.onToggleCrafting());
         bindHoldButton("btn-mobile-pause", () => this.onTogglePause());
     }
 

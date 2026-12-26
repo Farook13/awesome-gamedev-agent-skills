@@ -98,6 +98,13 @@ export class ResourceNodeSystem {
         const rockMat = new StandardMaterial("resRockMat", this.scene);
         rockMat.diffuseColor = new Color3(0.5, 0.49, 0.46);
 
+        // Flint nodules: a third of the outcrops knap into flint, which the
+        // stone knife and spear recipes need. Without these the crafting chain
+        // dead-ended -- there was no flint on the island at all.
+        const flintMat = new StandardMaterial("resFlintMat", this.scene);
+        flintMat.diffuseColor = new Color3(0.29, 0.3, 0.33);
+        flintMat.specularColor = new Color3(0.45, 0.45, 0.5);
+
         const rand = new SeededRandom(9002);
         const radius = this.heightmap.islandRadius;
         let placed = 0;
@@ -110,10 +117,11 @@ export class ResourceNodeSystem {
             if (sample.biome === Biome.Ocean || sample.biome === Biome.Beach) continue;
 
             const scale = 0.6 + rand.next() * 0.9;
+            const isFlint = placed % 3 === 1;
             const rock = MeshBuilder.CreatePolyhedron(`resRock_${placed}`, { type: 1, size: 0.8 * scale }, this.scene);
             rock.position.set(x, sample.height + 0.4 * scale, z);
             rock.rotation.set(rand.next() * Math.PI, rand.next() * Math.PI, rand.next() * Math.PI);
-            rock.material = rockMat;
+            rock.material = isFlint ? flintMat : rockMat;
             rock.parent = this.root;
             rock.isPickable = true;
 
@@ -124,8 +132,8 @@ export class ResourceNodeSystem {
                 health: 3,
                 maxHealth: 3,
                 toolCategory: "pickaxe",
-                yieldItem: "stone",
-                yieldAmount: 3,
+                yieldItem: isFlint ? "flint" : "stone",
+                yieldAmount: isFlint ? 2 : 3,
                 respawnSeconds: 100,
                 depletedUntil: 0,
                 baseScale: scale,
@@ -141,6 +149,11 @@ export class ResourceNodeSystem {
         bushMat.diffuseColor = new Color3(0.26, 0.5, 0.2);
         const berryMat = new StandardMaterial("berryMat", this.scene);
         berryMat.diffuseColor = new Color3(0.75, 0.1, 0.25);
+        // Fibre plants: drier, paler foliage so they read differently from the
+        // berry bushes. Cordage (fibre) is an ingredient in almost every early
+        // recipe and previously had no source.
+        const fibreMat = new StandardMaterial("resFibreMat", this.scene);
+        fibreMat.diffuseColor = new Color3(0.52, 0.52, 0.24);
 
         const rand = new SeededRandom(9003);
         const radius = this.heightmap.islandRadius;
@@ -153,14 +166,15 @@ export class ResourceNodeSystem {
             const sample = this.heightmap.sample(x, z);
             if (sample.biome !== Biome.Grassland && sample.biome !== Biome.Forest) continue;
 
+            const isFibre = placed % 2 === 1;
             const bush = MeshBuilder.CreateSphere(`resBush_${placed}`, { diameter: 1.1, segments: 5 }, this.scene);
             bush.position.set(x, sample.height + 0.5, z);
             bush.scaling.y = 0.75;
-            bush.material = bushMat;
+            bush.material = isFibre ? fibreMat : bushMat;
             bush.parent = this.root;
             bush.isPickable = true;
 
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < (isFibre ? 0 : 5); i++) {
                 const berry = MeshBuilder.CreateSphere(`berry_${placed}_${i}`, { diameter: 0.14 }, this.scene);
                 const a = (i / 5) * Math.PI * 2;
                 berry.position.set(x + Math.cos(a) * 0.4, sample.height + 0.65, z + Math.sin(a) * 0.4);
@@ -176,8 +190,8 @@ export class ResourceNodeSystem {
                 health: 1,
                 maxHealth: 1,
                 toolCategory: "any",
-                yieldItem: "berries",
-                yieldAmount: 3,
+                yieldItem: isFibre ? "fiber" : "berries",
+                yieldAmount: isFibre ? 3 : 2,
                 respawnSeconds: 75,
                 depletedUntil: 0,
                 baseScale: 1,
@@ -200,7 +214,10 @@ export class ResourceNodeSystem {
                 const toolName = node.toolCategory === "axe" ? "Axe" : "Pickaxe";
                 const equipped = this.getEquippedToolCategory();
                 const verb = node.type === "tree" ? "Chop" : "Mine";
-                return equipped === node.toolCategory ? `Press F to ${verb} (${toolName} equipped)` : `Requires a ${toolName} — Press F to try anyway`;
+                const what = getItem(node.yieldItem).name;
+                return equipped === node.toolCategory
+                    ? `Press F to ${verb} ${what.toLowerCase()} (${toolName} equipped)`
+                    : `Requires a ${toolName} — Press F to chip at the ${what.toLowerCase()} anyway`;
             },
             onInteract: () => {
                 if (node.type === "bush") this.harvestBush(node);

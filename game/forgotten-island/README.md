@@ -46,5 +46,7 @@ The current build is tuned to the reference beach-camp screenshot: golden
 hour at 18:45, a custom sky dome and ocean shader, PBR sand/rock, a palm
 grove around a thatched lean-to and lit campfire, and a reference-style HUD
 (objective tracker, clock + day, six survival meters, 10-slot hotbar bound to
-**1-9/0**, key hints). See `DEVELOPMENT_LOG.md` for what was changed and how
+**1-9/0**, key hints). Start at 18:45; press **K** (or the Crafting button in
+the inventory) for recipes, **F** to chop/mine the node you're facing, **E** to
+pick things up, **B** to build, **I** for the bag, **M** for the map. See `DEVELOPMENT_LOG.md` for what was changed and how
 it was verified.

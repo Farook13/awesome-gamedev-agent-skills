@@ -238,3 +238,22 @@ libs that `apt` cannot fetch), so verification is split:
 
 Shader compilation still only happens in a real WebGL context, so the sky
 and ocean shaders are the one part not covered by an automated check.
+
+### Playability gaps found while writing the "how do I play" notes
+
+- **The crafting panel was unreachable.** `CraftingUI` existed and was
+  constructed, but nothing opened it: no key binding and no button. Crafting
+  was therefore impossible, and the "Craft a Stone Knife" objective could
+  never complete. Added a `K` binding, a `Crafting (K)` button inside the
+  inventory panel, a Craft button on the mobile bar, and made all panels
+  mutually exclusive (`openPanel`) so two panels can no longer stack.
+- **Flint and fibre had no source.** `stoneKnife`, `woodenSpear`, `bandage`,
+  `stoneAxe`, `stonePickaxe` and `leanToKit` all require them, but trees only
+  dropped wood, rocks only stone and bushes only berries -- so most of the
+  recipe list was dead content. Rock nodes now alternate stone / flint
+  nodules (two of seven are flint, with a darker material) and bushes
+  alternate berry / fibre plants (paler foliage), and the interaction prompt
+  names the resource so the player can tell them apart.
+- Verified with a headless integration test that mirrors the real opening:
+  seed the starting inventory, gather wood + flint + fibre, craft the knife
+  (objective ticks), then the pickaxe and the lean-to kit.

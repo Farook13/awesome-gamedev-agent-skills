@@ -114,6 +114,13 @@ html, body {
     transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 .menu-btn:hover { background: rgba(201,164,76,0.15); border-color: var(--accent-soft); }
+.menu-btn.primary {
+    background: linear-gradient(180deg, rgba(201,164,76,0.34), rgba(201,164,76,0.16));
+    border-color: var(--accent-soft);
+    color: #fff6e2;
+}
+.panel-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 1.2em; }
+.panel-actions .menu-btn { flex: 1 1 auto; min-width: 130px; }
 .menu-btn:active { transform: scale(0.98); }
 .menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .menu-footer { margin-top: 1.6em; font-size: 0.7rem; color: var(--text-dim); letter-spacing: 0.08em; }
