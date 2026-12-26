@@ -1,0 +1,132 @@
+{
+  "recipes": [
+    {
+      "id": "r_bandage",
+      "displayName": "Bandage",
+      "resultItemId": "bandage",
+      "resultCount": 1,
+      "ingredients": [
+        {
+          "itemId": "cloth",
+          "count": 2
+        }
+      ],
+      "requiredStation": "none",
+      "craftTime": 2
+    },
+    {
+      "id": "r_medkit",
+      "displayName": "Medkit",
+      "resultItemId": "medkit",
+      "resultCount": 1,
+      "ingredients": [
+        {
+          "itemId": "bandage",
+          "count": 2
+        },
+        {
+          "itemId": "electronics",
+          "count": 1
+        }
+      ],
+      "requiredStation": "workbench",
+      "craftTime": 5
+    },
+    {
+      "id": "r_ammo9",
+      "displayName": "9mm Rounds x12",
+      "resultItemId": "9mm",
+      "resultCount": 12,
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "count": 2
+        }
+      ],
+      "requiredStation": "workbench",
+      "craftTime": 3
+    },
+    {
+      "id": "r_shells",
+      "displayName": "Shotgun Shells x6",
+      "resultItemId": "shells",
+      "resultCount": 6,
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "count": 3
+        }
+      ],
+      "requiredStation": "workbench",
+      "craftTime": 4
+    },
+    {
+      "id": "r_rifle",
+      "displayName": "Rifle Rounds x30",
+      "resultItemId": "rifle_ammo",
+      "resultCount": 30,
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "count": 4
+        },
+        {
+          "itemId": "electronics",
+          "count": 1
+        }
+      ],
+      "requiredStation": "workbench",
+      "craftTime": 6
+    },
+    {
+      "id": "r_bat",
+      "displayName": "Baseball Bat",
+      "resultItemId": "bat",
+      "resultCount": 1,
+      "ingredients": [
+        {
+          "itemId": "wood",
+          "count": 3
+        }
+      ],
+      "requiredStation": "none",
+      "craftTime": 3
+    },
+    {
+      "id": "r_turret",
+      "displayName": "Turret Kit",
+      "resultItemId": "turret_kit",
+      "resultCount": 1,
+      "ingredients": [
+        {
+          "itemId": "scrap",
+          "count": 10
+        },
+        {
+          "itemId": "electronics",
+          "count": 3
+        }
+      ],
+      "requiredStation": "workbench",
+      "craftTime": 10
+    },
+    {
+      "id": "r_barricade",
+      "displayName": "Barricade Kit",
+      "resultItemId": "barricade_kit",
+      "resultCount": 1,
+      "ingredients": [
+        {
+          "itemId": "wood",
+          "count": 5
+        },
+        {
+          "itemId": "scrap",
+          "count": 2
+        }
+      ],
+      "requiredStation": "none",
+      "craftTime": 4
+    }
+  ]
+}

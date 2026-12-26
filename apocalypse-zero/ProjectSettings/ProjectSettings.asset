@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  m_CompanyName: ApocalypseZeroStudio
+  m_ProductName: APOCALYPSE ZERO
+  m_DefaultBuildTarget: 13
+  activeInputHandler: 2
+  bundleIdentifier:
+    Android: com.apocalypsezero.game
+    iOS: com.apocalypsezero.game
+  AndroidMinSdkVersion: 24
+  AndroidTargetSdkVersion: 34
+  AndroidUseCustomKeystore: 0
+  AndroidTargetArchitectures: 2
+  AndroidBuildApkPerCpuArchitecture: 0
+  AndroidTargetDevices: 0
+  scriptingBackend:
+    Android: 1
+  apiCompatibilityLevel: 3
+  runInBackground: 1
+  targetFrameRate: 60

@@ -1,0 +1,84 @@
+{
+  "skills": [
+    {
+      "id": "combat_damage1",
+      "displayName": "Heavy Hitter",
+      "branch": "combat",
+      "requiredLevel": 2,
+      "description": "+10% weapon damage",
+      "damageBonus": 0.1,
+      "healthBonus": 0,
+      "speedBonus": 0
+    },
+    {
+      "id": "combat_damage2",
+      "displayName": "Deadeye",
+      "branch": "combat",
+      "requiredLevel": 4,
+      "description": "+15% weapon damage",
+      "damageBonus": 0.15,
+      "healthBonus": 0,
+      "speedBonus": 0
+    },
+    {
+      "id": "survival_health1",
+      "displayName": "Tough",
+      "branch": "survival",
+      "requiredLevel": 2,
+      "description": "+25 max health",
+      "damageBonus": 0,
+      "healthBonus": 25,
+      "speedBonus": 0
+    },
+    {
+      "id": "survival_health2",
+      "displayName": "Survivor",
+      "branch": "survival",
+      "requiredLevel": 4,
+      "description": "+40 max health",
+      "damageBonus": 0,
+      "healthBonus": 40,
+      "speedBonus": 0
+    },
+    {
+      "id": "tech_speed1",
+      "displayName": "Runner",
+      "branch": "tech",
+      "requiredLevel": 3,
+      "description": "+8% move speed",
+      "damageBonus": 0,
+      "healthBonus": 0,
+      "speedBonus": 0.08
+    },
+    {
+      "id": "tech_speed2",
+      "displayName": "Sprinter",
+      "branch": "tech",
+      "requiredLevel": 5,
+      "description": "+12% move speed",
+      "damageBonus": 0,
+      "healthBonus": 0,
+      "speedBonus": 0.12
+    },
+    {
+      "id": "combat_health",
+      "displayName": "Brawler",
+      "branch": "combat",
+      "requiredLevel": 3,
+      "description": "+15 max health, +5% damage",
+      "damageBonus": 0.05,
+      "healthBonus": 15,
+      "speedBonus": 0
+    },
+    {
+      "id": "survival_speed",
+      "displayName": "Scavenger",
+      "branch": "survival",
+      "requiredLevel": 3,
+      "description": "+5% speed, +10 max health",
+      "damageBonus": 0,
+      "healthBonus": 10,
+      "speedBonus": 0.05
+    }
+  ]
+}

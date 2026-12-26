@@ -1,0 +1,148 @@
+{
+  "districts": [
+    {
+      "id": "district_0",
+      "displayName": "Downtown",
+      "index": 0,
+      "center": {
+        "x": 128.0,
+        "y": 0.0
+      },
+      "radius": 55,
+      "threatLevel": 1,
+      "biome": "downtown"
+    },
+    {
+      "id": "district_1",
+      "displayName": "Harbor",
+      "index": 1,
+      "center": {
+        "x": 110.9,
+        "y": 64.0
+      },
+      "radius": 55,
+      "threatLevel": 2,
+      "biome": "harbor"
+    },
+    {
+      "id": "district_2",
+      "displayName": "Old Town",
+      "index": 2,
+      "center": {
+        "x": 64.0,
+        "y": 110.9
+      },
+      "radius": 55,
+      "threatLevel": 3,
+      "biome": "oldtown"
+    },
+    {
+      "id": "district_3",
+      "displayName": "Industrial",
+      "index": 3,
+      "center": {
+        "x": 0.0,
+        "y": 128.0
+      },
+      "radius": 55,
+      "threatLevel": 4,
+      "biome": "industrial"
+    },
+    {
+      "id": "district_4",
+      "displayName": "Residential",
+      "index": 4,
+      "center": {
+        "x": -64.0,
+        "y": 110.9
+      },
+      "radius": 55,
+      "threatLevel": 1,
+      "biome": "residential"
+    },
+    {
+      "id": "district_5",
+      "displayName": "Market",
+      "index": 5,
+      "center": {
+        "x": -110.9,
+        "y": 64.0
+      },
+      "radius": 55,
+      "threatLevel": 2,
+      "biome": "market"
+    },
+    {
+      "id": "district_6",
+      "displayName": "University",
+      "index": 6,
+      "center": {
+        "x": -128.0,
+        "y": 0.0
+      },
+      "radius": 55,
+      "threatLevel": 3,
+      "biome": "university"
+    },
+    {
+      "id": "district_7",
+      "displayName": "Hospital",
+      "index": 7,
+      "center": {
+        "x": -110.9,
+        "y": -64.0
+      },
+      "radius": 55,
+      "threatLevel": 4,
+      "biome": "hospital"
+    },
+    {
+      "id": "district_8",
+      "displayName": "Station",
+      "index": 8,
+      "center": {
+        "x": -64.0,
+        "y": -110.9
+      },
+      "radius": 55,
+      "threatLevel": 1,
+      "biome": "station"
+    },
+    {
+      "id": "district_9",
+      "displayName": "Suburbs",
+      "index": 9,
+      "center": {
+        "x": -0.0,
+        "y": -128.0
+      },
+      "radius": 55,
+      "threatLevel": 2,
+      "biome": "suburbs"
+    },
+    {
+      "id": "district_10",
+      "displayName": "Docks",
+      "index": 10,
+      "center": {
+        "x": 64.0,
+        "y": -110.9
+      },
+      "radius": 55,
+      "threatLevel": 3,
+      "biome": "docks"
+    },
+    {
+      "id": "district_11",
+      "displayName": "Outskirts",
+      "index": 11,
+      "center": {
+        "x": 110.9,
+        "y": -64.0
+      },
+      "radius": 55,
+      "threatLevel": 4,
+      "biome": "outskirts"
+    }
+  ]
+}

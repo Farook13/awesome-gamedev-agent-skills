@@ -1,0 +1,60 @@
+{
+  "zombies": [
+    {
+      "id": "walker",
+      "displayName": "Walker",
+      "health": 50,
+      "speed": 2.5,
+      "damage": 8,
+      "attackRange": 2.0,
+      "sightRange": 25,
+      "hearingRange": 12,
+      "attackCooldown": 1.2,
+      "xpReward": 10,
+      "scale": 1.0,
+      "tint": "#6a7a5a"
+    },
+    {
+      "id": "runner",
+      "displayName": "Runner",
+      "health": 35,
+      "speed": 5.5,
+      "damage": 12,
+      "attackRange": 2.0,
+      "sightRange": 35,
+      "hearingRange": 18,
+      "attackCooldown": 0.9,
+      "xpReward": 20,
+      "scale": 0.95,
+      "tint": "#8a7a4a"
+    },
+    {
+      "id": "brute",
+      "displayName": "Brute",
+      "health": 180,
+      "speed": 2.0,
+      "damage": 25,
+      "attackRange": 2.5,
+      "sightRange": 20,
+      "hearingRange": 10,
+      "attackCooldown": 1.8,
+      "xpReward": 50,
+      "scale": 1.4,
+      "tint": "#5a4a6a"
+    },
+    {
+      "id": "crawler",
+      "displayName": "Crawler",
+      "health": 25,
+      "speed": 4.0,
+      "damage": 6,
+      "attackRange": 1.8,
+      "sightRange": 18,
+      "hearingRange": 14,
+      "attackCooldown": 0.7,
+      "xpReward": 15,
+      "scale": 0.7,
+      "tint": "#4a6a6a"
+    }
+  ]
+}
