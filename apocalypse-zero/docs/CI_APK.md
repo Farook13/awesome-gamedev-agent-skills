@@ -37,17 +37,35 @@ cached reruns are much faster.
 Go to **GitHub → your fork → Settings → Secrets and variables → Actions →
 New repository secret**.
 
-### Personal / free licence — `UNITY_LICENSE`
+### Personal / free licence — three secrets
 
-1. Open the game-ci activation helper:
-   <https://game.ci/docs/github/activation>
-2. Follow the manual flow:
-   - Download and run the **Unity manual activation** file for your machine, or
-     use the `Unity_v6000.x.alf` request file the helper generates.
-   - Upload the `.alf` at <https://license.unity3d.com/manual>, pick
-     **Unity Personal**, download the `.ulf`.
-3. Create the secret `UNITY_LICENSE` and paste the **entire `.ulf` file
-   contents** (it is XML).
+A Personal licence in CI is a **`.ulf` file plus the Unity account that owns
+it**. `game-ci/unity-builder` reads the serial out of the `.ulf` and logs in
+with your email/password, so setting only `UNITY_LICENSE` fails at activation
+with `License activation strategy could not be determined`. Set all three:
+
+| Secret | Value |
+|---|---|
+| `UNITY_LICENSE` | the **entire** `Unity_lic.ulf` file contents (it is XML) |
+| `UNITY_EMAIL` | the Unity account email that activated the licence |
+| `UNITY_PASSWORD` | that account's password |
+
+How to get the `.ulf` (this is the "activate a free personal licence" step —
+it needs Unity Hub, not a full editor install):
+
+1. Install **Unity Hub** and sign in with the account you want CI to build with.
+2. **Preferences → Licenses → Add → Get a free personal license.**
+   *Do not skip this button* — a licence can show as active in Hub while no
+   `.ulf` file exists yet.
+3. Grab the file:
+   - Windows `C:\ProgramData\Unity\Unity_lic.ulf`
+   - macOS `/Library/Application Support/Unity/Unity_lic.ulf`
+   - Linux `~/.local/share/unity3d/Unity/Unity_lic.ulf`
+4. Paste its full contents into the `UNITY_LICENSE` secret.
+5. **Sign out of Unity Hub** afterwards (Hub 3.7+ has no "Return license"
+   button; signing out gives the seat back so CI does not collide with it).
+
+Reference: <https://game.ci/docs/github/activation>
 
 ### Plus / Pro licence — three secrets
 
@@ -65,7 +83,16 @@ secrets, and they are never printed.
 ## 3. Run it
 
 **Actions → Android APK → Run workflow → Run workflow** (branch: the one holding
-the game, e.g. `arena/…`).
+the game, e.g. `arena/…`). Same thing from a terminal:
+
+```bash
+gh workflow run "Android APK" --ref <branch-with-the-game>
+gh run watch
+```
+
+The job refuses to start Unity if the licence secrets are missing, so a
+misconfigured repo fails in seconds with a message naming the missing secret
+instead of burning 150 minutes.
 
 It also runs automatically when you push a tag like `v1.0.0`:
 
@@ -94,8 +121,12 @@ and playing. For Play Store upload you need your own keystore (§6).
 By default the workflow uses `unityVersion: auto`, i.e. whatever
 `apocalypse-zero/ProjectSettings/ProjectVersion.txt` says (`6000.3.30f1`).
 
-If game-ci has no Docker image for that exact patch, the job fails early with a
-"version not found" error. Fix it in one of two ways:
+Verified at the time of writing: game-ci **does** publish a Linux Android image
+for this exact patch — `unityci/editor:ubuntu-6000.3.30f1-android-4` (8.8 GB,
+published 2026-12-03) — so the pinned version needs no override.
+
+If a future patch bump outruns game-ci, the job fails early with a "version not
+found" / "unable to find image" error. Fix it in one of two ways:
 
 - Run the workflow with the **`unity_version`** input set to a version game-ci
   publishes (they track LTS releases, see
@@ -109,7 +140,9 @@ If game-ci has no Docker image for that exact patch, the job fails early with a
 
 | Symptom | Cause / fix |
 |---|---|
-| `No valid Unity license` / `License is not valid` | `UNITY_LICENSE` missing, truncated, or exported for another machine. Re-do §2 and paste the full `.ulf`. |
+| `Missing Unity License File and no Serial was found` (seen on the first run of this workflow) | No `UNITY_LICENSE` secret yet — that is the whole §2 step, nothing is wrong with the game. |
+| `License activation strategy could not be determined` | `UNITY_LICENSE` is set but `UNITY_EMAIL`/`UNITY_PASSWORD` are missing. A Personal licence needs all three (§2). |
+| `No valid Unity license` / `License is not valid` | `UNITY_LICENSE` truncated, or exported for another account. Re-do §2 and paste the full `.ulf`. |
 | `Unable to find image 'unityci/editor:…'` | That Unity patch has no CI image — see §4. |
 | Job times out at 150 min | Cold cache + IL2CPP on a slow runner. Re-run (the Library cache now exists), or build locally (§7). |
 | `Build failed with 1 error` in the Unity log | Open the run → expand **Build APK** → search for `error CS`. That is a real compile error in the project: fix it, or send me the log line. |
@@ -156,7 +189,7 @@ UNITY=/path/to/Unity ./Tools/build_android.sh
 
 # or with Docker, mirroring CI
 docker run --rm -v "$PWD":/project -w /project \
-  unityci/editor:ubuntu-6000.3.30f1-android-3 \
+  unityci/editor:ubuntu-6000.3.30f1-android-4 \
   unity-editor -batchmode -nographics -quit \
   -projectPath /project/apocalypse-zero \
   -executeMethod ApocalypseZero.Editor.SceneBuilder.BuildAndroidCI \

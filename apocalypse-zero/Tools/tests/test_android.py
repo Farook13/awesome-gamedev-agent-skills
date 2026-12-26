@@ -31,6 +31,9 @@ def read(rel):
 # ---- editor version + Unity 6 ----
 version = read("ProjectSettings/ProjectVersion.txt")
 check("6000." in version, "ProjectVersion.txt must target Unity 6000.x")
+# A made-up changeset here makes Unity Hub / the CI image resolver fetch nothing.
+check(re.search(r"m_EditorVersionWithRevision: \d+\.\d+\.\d+[a-z]\d+ \([0-9a-f]{12}\)", version),
+      "ProjectVersion.txt needs a real 12-hex changeset on the revision line")
 
 # ---- required packages ----
 manifest = json.loads(read("Packages/manifest.json"))
@@ -82,6 +85,19 @@ if wf_path.exists():
         ("allowDirtyBuild", "tolerates modified assets injected by the builder"),
     ):
         check(needle in wf, f"android-apk.yml must {why} ({needle})")
+    check("Check Unity licence secrets" in wf,
+          "android-apk.yml must fail fast when the licence secrets are missing")
+    check("UNITY_EMAIL" in wf and "UNITY_PASSWORD" in wf,
+          "a Personal licence needs UNITY_EMAIL + UNITY_PASSWORD, not just UNITY_LICENSE")
+
+# ---- the CI playbook must match reality, not an earlier guess ----
+ci_doc = read("docs/CI_APK.md")
+check("UNITY_EMAIL" in ci_doc,
+      "docs/CI_APK.md must tell the user to set UNITY_EMAIL for a Personal licence")
+check("Sign out of Unity Hub" in ci_doc,
+      "docs/CI_APK.md must say to sign out of Unity Hub so the seat is free")
+check("-android-3" not in ci_doc,
+      "docs/CI_APK.md must not point at the stale game-ci image suffix -3 (current is -4)")
 
 # ---- scene must be in the build list, or a build ships zero scenes ----
 ebs = read("ProjectSettings/EditorBuildSettings.asset")
