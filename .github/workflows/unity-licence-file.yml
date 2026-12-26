@@ -18,12 +18,6 @@ on:
         description: "Unity version (auto = read ProjectSettings/ProjectVersion.txt)"
         required: false
         default: auto
-  # Also re-run when this file itself changes. GitHub only loads a workflow file
-  # for events it can match, and a workflow that is *only* manual does not show
-  # up for dispatch until it has been loaded once - this keeps it self-testing.
-  push:
-    paths:
-      - ".github/workflows/unity-licence-file.yml"
 
 permissions:
   contents: read
