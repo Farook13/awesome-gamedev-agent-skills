@@ -29,6 +29,7 @@ import { ToastUI } from "@/ui/ToastUI";
 import { GameHUD } from "@/ui/GameHUD";
 import { InventoryUI } from "@/ui/InventoryUI";
 import { CraftingUI } from "@/ui/CraftingUI";
+import { Diagnostics } from "@/ui/Diagnostics";
 import { BuildingUI } from "@/ui/BuildingUI";
 import { MapUI } from "@/ui/MapUI";
 import { JournalUI } from "@/ui/JournalUI";
@@ -71,6 +72,7 @@ export class Game {
     private hud!: GameHUD;
     private inventoryUI!: InventoryUI;
     private craftingUI!: CraftingUI;
+    private diagnostics!: Diagnostics;
     private buildingUI!: BuildingUI;
     private mapUI!: MapUI;
     private journalUI!: JournalUI;
@@ -92,6 +94,13 @@ export class Game {
         // browser appearing frozen while the main thread is busy.
         await this.stage("Booting engine...", 5, () => {
             this.sceneManager = new SceneManager(this.canvas);
+            // Installed first so shader-compile failures during the rest of the
+            // boot (which silently skip the affected meshes) end up on screen.
+            this.diagnostics = new Diagnostics(this.sceneManager.engine, this.sceneManager.scene, () => ({
+                playerPosition: this.player?.position ?? null,
+                groundHeight: this.sceneManager.terrain.getHeightAt(this.player?.position.x ?? 0, this.player?.position.z ?? 0),
+            }));
+            this.sceneManager.onLoopError = (error) => this.diagnostics.reportError(error);
         });
 
         await this.stage("Generating island terrain...", 25, () => {
@@ -233,10 +242,14 @@ export class Game {
         const forward = new Vector3(outward.z, 0, -outward.x);
         this.playerCamera.setAlpha(Math.atan2(-forward.z, -forward.x));
         controller.rig.root.rotation.y = Math.atan2(forward.x, forward.z);
-        // Seat the orbit focus immediately (no lerp-in on the first frame).
-        (this.playerCamera as any).camera.target = spawn
-            .add(new Vector3(0, 1.35, 0))
-            .add(this.playerCamera.getRightFlat().scale(CameraConfig.shoulderOffset));
+        // Seat the orbit immediately (no lerp-in on the first frame). Note we
+        // go through snapTo: assigning camera.target would rebuild the angles.
+        this.playerCamera.snapTo(
+            spawn
+                .add(new Vector3(0, CameraConfig.targetHeight, 0))
+                .add(new Vector3(forward.z, 0, -forward.x).scale(CameraConfig.shoulderOffset)),
+            Math.atan2(-forward.z, -forward.x)
+        );
 
         controller.onFootstep = (surface) => this.audio.playFootstep(surface);
         controller.onJump = () => {};

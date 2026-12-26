@@ -64,6 +64,8 @@ export const CameraConfig = {
     minRadius: 1.4,
     maxRadius: 12,
     targetHeight: 1.4,
+    /** Starting orbit pitch (radians above the horizon; PI/2 = level). */
+    startBeta: 1.42,
     /** Metres the orbit focus sits to the right of the survivor (over-shoulder framing). */
     shoulderOffset: 0.8,
     fov: 0.88,

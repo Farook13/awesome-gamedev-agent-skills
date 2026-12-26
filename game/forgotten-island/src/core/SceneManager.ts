@@ -53,11 +53,26 @@ export class SceneManager {
         this.scene.postProcessesEnabled = quality !== "low";
     }
 
+    /** Receives exceptions thrown from inside the render loop (see Diagnostics). */
+    public onLoopError?: (error: unknown) => void;
+
     public runRenderLoop(update: (dt: number) => void): void {
+        let lastReport = 0;
         this.engine.runRenderLoop(() => {
             const dt = Math.min(0.1, this.engine.getDeltaTime() / 1000);
-            update(dt);
-            this.scene.render();
+            try {
+                update(dt);
+                this.scene.render();
+            } catch (error) {
+                // One exception per frame used to kill the loop silently and
+                // leave a frozen/brown frame on screen. Report and keep going.
+                const now = performance.now();
+                if (now - lastReport > 2000) {
+                    lastReport = now;
+                    console.error("Forgotten Island: render loop error", error);
+                    this.onLoopError?.(error);
+                }
+            }
         });
     }
 }

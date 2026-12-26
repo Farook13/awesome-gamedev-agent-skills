@@ -18,7 +18,7 @@ export class PlayerCamera {
         this.camera = new ArcRotateCamera(
             "playerCamera",
             -Math.PI / 2,
-            1.42,
+            CameraConfig.startBeta,
             CameraConfig.defaultRadius,
             target.position.clone(),
             scene
@@ -64,7 +64,25 @@ export class PlayerCamera {
         const desired = this.target.position
             .add(new Vector3(0, CameraConfig.targetHeight, 0))
             .add(right.scale(CameraConfig.shoulderOffset));
-        this.camera.target = Vector3.Lerp(this.camera.target, desired, 0.35);
+        // Mutate the focus vector in place. Assigning `camera.target = ...`
+        // calls ArcRotateCamera.setTarget(), which calls rebuildAnglesAndRadius()
+        // -- so doing it every frame recomputed alpha/beta/radius from wherever
+        // the camera currently sat. The orbit collapsed to a random pitch
+        // (usually staring down at the sand) and the world appeared to be
+        // missing. Mutating _target leaves the user's angles untouched.
+        Vector3.LerpToRef(desired, this.camera.target, 0.65, this.camera.target);
+    }
+
+    /**
+     * Instantly poses the orbit (used for the opening shot). Order matters:
+     * the focus first, then the angles, so nothing rebuilds them afterwards.
+     */
+    public snapTo(focus: Vector3, alpha: number, beta = CameraConfig.startBeta, radius = CameraConfig.defaultRadius): void {
+        this.camera.target.copyFrom(focus);
+        this.camera.alpha = alpha;
+        this.camera.beta = beta;
+        this.camera.radius = radius;
+        this.camera.getViewMatrix(true);
     }
 
     public getForwardFlat(): Vector3 {

@@ -257,3 +257,34 @@ and ocean shaders are the one part not covered by an automated check.
 - Verified with a headless integration test that mirrors the real opening:
   seed the starting inventory, gather wood + flint + fibre, craft the knife
   (objective ticks), then the pickaxe and the lean-to kit.
+
+### "Why is the whole game just brown?" (reported from a playtest)
+
+Symptom: HUD perfect, clock running, but the 3D view was a flat warm-brown
+fill with one small dark object, and no terrain, sea, sky, camp or palms.
+
+- The brown is a *clue*: `DayNightSystem` sets `scene.clearColor` to the fog
+  colour every frame, so anything that fails to draw shows up as exactly the
+  fog colour, and the sky then blends into the fogged terrain with no visible
+  horizon. A blank-looking scene is therefore never "nothing happened" -- it
+  means meshes were skipped (failed effect / disabled) or the camera pose is
+  degenerate.
+- A real camera bug was found and fixed on the way: `PlayerCamera.update()`
+  assigned `camera.target = Vector3.Lerp(...)` **every frame**, and the
+  `target` setter calls `ArcRotateCamera.rebuildAnglesAndRadius()`, which
+  recomputes alpha/beta/radius from the camera's current position. The orbit
+  was therefore fighting itself; the opening pose is now applied through a new
+  `PlayerCamera.snapTo(focus, alpha, beta, radius)` (focus first, angles after)
+  and `update()` mutates `camera.target` in place with `Vector3.LerpToRef`.
+  A headless test now drives the real `PlayerCamera` for 120 frames and
+  asserts alpha/beta/radius do not drift and the camp stays in frame.
+- Because the failure left no on-screen evidence, the game now ships
+  `src/ui/Diagnostics.ts`: a red banner for shader-compile errors, window
+  errors, unhandled rejections and caught render-loop exceptions, plus an F3
+  panel with WebGL version, render size, mesh counts, per-system
+  enabled/visible/material-ready flags, camera pose, player position vs ground
+  height and fog state. It also runs a 5-second self-check that reports
+  missing meshes, materials that never became ready, a NaN camera transform or
+  "almost nothing is being drawn".
+- Render-loop exceptions are now caught and reported instead of silently
+  killing the frame.
