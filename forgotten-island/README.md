@@ -114,3 +114,8 @@ Stylised low-poly procedural art (no external model packs), dialogue is text wit
 voice cues rather than recorded VO, the Heart Chamber is a teleport arena inside the mountain
 cave system rather than long tunnel networks, and the raft is simple point-and-sail. Everything
 in the design doc's systems list is playable; post-ending free-roam continues indefinitely.
+
+
+## Live maps & ambient lighting (2026 update)
+- **Live minimap + world map**: fog-of-war over 12 m cells you haven't explored (saved with your game), live creature dots (red = hostile), heading cone, pulsing objective marker, coordinates and zone names; the big map redraws every 600 ms while open.
+- **Ambient/IBL lighting**: a PMREM environment baked from the sky dome lights all PBR materials; intensity follows the time of day. Hemisphere + ambient bounce fill, a counter-sun sky fill light, blob contact shadows under creatures/Sarah/the Guardian, a sun-glow sprite, two-layer noise-perturbed ocean specular, wind-swaying textured canopies, and a subtle cinematic colour-grade overlay.

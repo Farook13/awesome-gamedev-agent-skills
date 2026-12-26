@@ -4,6 +4,23 @@
 import * as THREE from 'three';
 import { groundHeightZone } from './terrain.js';
 
+
+let _blobTex=null;
+function blobTex(){
+  if(_blobTex) return _blobTex;
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,6,64,64,62);
+  gr.addColorStop(0,'rgba(0,0,0,0.85)'); gr.addColorStop(0.7,'rgba(0,0,0,0.4)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  _blobTex=new THREE.CanvasTexture(c); return _blobTex;
+}
+// Soft contact shadow disc that grounds characters/creatures (cheap AO underfoot).
+export function addBlobShadow(group, radius=1, opacity=0.36){
+  const m=new THREE.Mesh(new THREE.CircleGeometry(radius,20),
+    new THREE.MeshBasicMaterial({map:blobTex(),transparent:true,opacity,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.y=0.06; m.renderOrder=1; group.add(m); return m;
+}
+
 const M = (c,r=0.95)=>new THREE.MeshStandardMaterial({color:c,roughness:r,flatShading:true});
 function mesh(geo,mat,x=0,y=0,z=0,parent){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=true; if(parent)parent.add(m); return m; }
 function leg(mat,len=0.8,r=0.11){ const g=new THREE.Group(); const m=mesh(new THREE.CylinderGeometry(r,r*1.25,len,6),mat,0,-len/2,0,g); return g; }
@@ -134,6 +151,7 @@ export class Creature {
     this.mesh.traverse(m=>{ m.userData.creature=this; });
     scene.add(this.mesh);
     this.radius=(type==='crab'?0.7:0.9)*(this.mesh.scale.x||1);
+    addBlobShadow(this.mesh, this.radius*1.55, type==='crab'?0.3:0.38);
     this.flashMats=[]; this.mesh.traverse(m=>{ if(m.isMesh&&m.material&&m.material.emissive!==undefined){ if(m.material.userData.origHex===undefined)m.material.userData.origHex=m.material.emissive.getHex(); this.flashMats.push({m:m.material}); } });
   }
   makeCrab(opts){
@@ -241,7 +259,7 @@ export class Sarah {
     // bow in right hand
     const bow=new THREE.Mesh(new THREE.TorusGeometry(0.55,0.035,6,14,Math.PI*1.25), M(0x8a6a42));
     bow.position.set(0,-0.62,0.1); bow.rotation.set(0,0,Math.PI/2); this.mesh.userData.parts.armR.add(bow);
-    this.radius=0.55;
+    this.radius=0.55; addBlobShadow(this.mesh,0.9,0.4);
   }
   get pos(){ return this.mesh.position; }
   place(x,z,zone){ this.zone=zone; this.mesh.position.set(x,groundHeightZone(x,z,zone),z); this.mesh.visible=true; this.active=true; }
@@ -407,6 +425,7 @@ export class Guardian {
       [-0.35,0,0.35].forEach(cx=>{ const claw=mesh(new THREE.ConeGeometry(0.18,1.3,5),M(0xd8cfb8),cx,-2.9,1.0,a); claw.rotation.x=Math.PI/1.7; });
     });
     g.position.set(x,groundHeightZone(x,z,'underground'),z);
+    addBlobShadow(g,5.4,0.42);
     this.flashMats=[]; g.traverse(m=>{ if(m.isMesh&&m.material&&m.material.emissive!==undefined&&m.material!==crackMat){ if(m.material.userData.origHex===undefined)m.material.userData.origHex=m.material.emissive.getHex(); this.flashMats.push(m.material); } });
     this.mesh.traverse(m=>{ m.userData.guardian=this; });
   }

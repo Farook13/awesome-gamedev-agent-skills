@@ -8,7 +8,7 @@ import { groundHeight, groundHeightZone, riverDist, regionAt, slopeAt, WATER_Y, 
 import { ITEMS, RECIPES, BUILDINGS, WEAPON_ORDER } from './items.js';
 import { INTRO, CHAPTER_TITLES, DIALOGUES, RECORDINGS, ENDINGS, QUESTS } from './story.js';
 import { World, setupLights, createSky, configureShadows } from './world.js';
-import { Creature, Sarah, Birds, RiverFish, Guardian, makeHumanMesh, animateHuman } from './creatures.js';
+import { Creature, Sarah, Birds, RiverFish, Guardian, makeHumanMesh, animateHuman, addBlobShadow } from './creatures.js';
 import { SoundEngine } from './audio.js';
 import { ColliderGrid, stepActor, Projectiles, separation } from './physics.js';
 import { UI } from './ui.js';
@@ -30,7 +30,7 @@ const G = {
   zone:'surface', playerPos:new THREE.Vector3(58,3,98), forward:new THREE.Vector3(0,0,-1), yaw:Math.PI,
   camYaw:0.5, camPitch:0.34,
   questIndex:0, currentQuest:QUESTS[0], objectivePos:QUESTS[0].target, objectiveDistText:'',
-  region:null, markers:[], sarahPos:null, nearCampfire:false, nearWorkbench:false,
+  region:null, markers:[], mapEntities:[], explored:new Set(['4,8']), sarahPos:null, nearCampfire:false, nearWorkbench:false,
   weather:'clear', weatherT:70, storm:0, soundMuted:false,
   settings:{ quality: isTouch?'low':'medium', sensitivity:1 },
   kills:0, visited:{}, peaceful:false, started:false,
@@ -53,8 +53,20 @@ camera.position.set(90,40,150);
 const lights=setupLights(scene);
 const sky=createSky(); sky.mesh.position.set(0,0,0); scene.add(sky.mesh);
 const world=new World(scene);
+// Image-based ambient lighting: PMREM environment baked from the sky dome (daytime).
+try{
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  const envScene=new THREE.Scene();
+  const envSky=createSky();
+  envSky.uniforms.uTop.value.set(0x2e7cd6); envSky.uniforms.uBottom.value.set(0xbfe6f5);
+  envSky.uniforms.uSunDir.value.set(0.5,0.75,0.35).normalize();
+  envScene.add(envSky.mesh);
+  scene.environment=pmrem.fromScene(envScene,0.04).texture;
+  pmrem.dispose();
+}catch(e){ console.warn('sky environment unavailable',e); }
 const sound=new SoundEngine();
 const projectiles=new Projectiles(scene);
+const envMats=new Set(); // standard materials whose env-light intensity follows time of day
 const ui=new UI(G, {
   onUseItem:useItem, onCraft:craftRecipe, onEquip:equipTool, onBuildSelect:startBuildMode,
   onToggleSound:toggleSound, onPause:pauseGame, onResume:resumeGame, onSave:(loud)=>{ saveGame(); if(loud)ui.toast('💾 Saved.'); },
@@ -75,6 +87,9 @@ let locked=false, started=false, loadedSave=null;
 // ---------------- player avatar (Alex) + held tool ----------------
 const alex=makeHumanMesh({skin:0xc98d64, shirt:0xb35a2e, pants:0x3d4a3a, hair:0x241610, cap:0x8a8f96, pack:0x5a6b3a});
 scene.add(alex);
+addBlobShadow(alex,0.95,0.42);
+const sunGlow=new THREE.Sprite(world.mats.glow.clone());
+sunGlow.scale.set(320,320,1); sunGlow.visible=false; scene.add(sunGlow);
 let heldTool=null, torchLight=null, torchFlame=null;
 function buildToolMesh(id){
   const g=new THREE.Group();
@@ -1074,7 +1089,7 @@ function serialize(){
     day:G.day, hour:G.hour, zone:G.zone,
     pos:{x:G.playerPos.x,y:G.playerPos.y,z:G.playerPos.z}, camYaw:G.camYaw, camPitch:G.camPitch,
     equipped:G.equipped, built:G.built, kills:G.kills, visited:G.visited, peaceful:G.peaceful,
-    respawn:{x:respawnPos.x,z:respawnPos.z}, settings:G.settings, soundMuted:G.soundMuted,
+    respawn:{x:respawnPos.x,z:respawnPos.z}, settings:G.settings, soundMuted:G.soundMuted, explored:[...G.explored],
     sarah:{found:!!G.flags.sarahFound, gone:!!G.sarahGone, hp:sarah.hp, x:sarah.pos.x,z:sarah.pos.z,zone:sarah.zone},
     guardian:{hp:guardian.hp,dead:guardian.dead,state:guardian.state},
     pylonsDown:G.pylonsDown||0,
@@ -1127,9 +1142,11 @@ function applySave(d){
     if(d.sarah.found&&!d.sarah.gone){ sarah.place(d.sarah.x,d.sarah.z,d.sarah.zone||'surface'); }
     else if(d.sarah.gone){ sarah.active=false; sarah.mesh.visible=false; G.sarahGone=true; }
   }
+  G.explored=new Set(Array.isArray(d.explored)?d.explored:[]);
   // player
   const pos=d.pos||{x:58,z:98};
   placePlayerAt(pos.x,pos.z,d.zone||'surface');
+  G.explored.add(Math.floor(pos.x/12)+','+Math.floor(pos.z/12));
   if(Math.abs(pos.y)>3&&d.zone==='surface') G.playerPos.y=groundHeight(pos.x,pos.z);
   G.camYaw=(d.camYaw!==undefined?d.camYaw:0.5); G.camPitch=(d.camPitch!==undefined?d.camPitch:0.34);
   G.equipped=d.equipped&&hasItem(d.equipped)?d.equipped:null;
@@ -1205,6 +1222,8 @@ function updateSky(dt,advance=true){
   const dayLight=clamp(e*2.4,0,1);
   if(underground){
     lights.sun.intensity=0.12; lights.hemi.color.set(0x8fb8c8); lights.hemi.intensity=0.42; lights.amb.color.set(0x445566); lights.amb.intensity=0.34;
+    lights.fill.color.set(0x66aacc); lights.fill.intensity=0.10;
+    lights.fill.position.set(G.playerPos.x,G.playerPos.y+40,G.playerPos.z); lights.fill.target.position.copy(G.playerPos); lights.fill.target.updateMatrixWorld();
     scene.fog.color.set(0x05080c); scene.fog.density=0.016;
   } else {
     const useMoon=e<-0.03;
@@ -1222,10 +1241,22 @@ function updateSky(dt,advance=true){
     lights.hemi.groundColor.set(0x445c33);
     lights.hemi.intensity=0.24+dayLight*0.55-stormF*0.12+lightningFlash*0.8;
     lights.amb.color.copy(_c1); lights.amb.intensity=0.28;
+    // bounce fill from the opposite sky/ocean
+    lights.fill.position.copy(G.playerPos).addScaledVector(sunDir,-90); lights.fill.position.y+=35;
+    lights.fill.target.position.copy(G.playerPos); lights.fill.target.updateMatrixWorld();
+    lights.fill.color.copy(_c2).lerp(C(0xffffff),0.3);
+    lights.fill.intensity=(0.10+dayLight*0.30)*(1-stormF*0.5);
     scene.fog.color.copy(_c2);
     let dens=0.0015+nightF*0.0011+stormF*0.006;
     if(G.region&&G.region.id==='dark') dens+=0.0014;
     scene.fog.density=dens;
+  }
+  { const envI=underground?0.04:Math.max(0.05,0.10+dayLight*0.30-stormF*0.05);
+    for(const m of envMats) m.envMapIntensity=envI; }
+  if(sunGlow){
+    sunGlow.position.copy(camera.position).addScaledVector(sunDir,720);
+    const so=underground?0:clamp(sunDir.y*1.8,0,1)*(G.weather==='storm'?0.06:G.weather==='rain'?0.22:0.5);
+    sunGlow.material.opacity=so; sunGlow.visible=so>0.02;
   }
   if(world.oceanUniforms){
     world.oceanUniforms.uSunDir.value.copy(e>-0.03?sunDir:moonDir);
@@ -1417,6 +1448,7 @@ function survivalTick(dt){
 // ---------------- proximity triggers ----------------
 function proximityTick(){
   stationCheck();
+  G.explored.add(Math.floor(G.playerPos.x/12)+','+Math.floor(G.playerPos.z/12)); // fog-of-war cells for the live maps
   const r=regionAt(G.playerPos.x,G.playerPos.z,G.zone);
   if(r&&G.region!==r){
     const first=!G.visited[r.id];
@@ -1557,6 +1589,7 @@ function loop(){
     for(const p of world.placed) if(p.zone===G.zone&&(p.id==='campfire'||p.id==='shelter')) base.push({x:p.pos.x,z:p.pos.z,color:p.id==='campfire'?'#ff9540':'#4be1ff',r:4});
     if(sarah.active&&sarah.zone===G.zone) base.push({x:sarah.pos.x,z:sarah.pos.z,color:'#4be1ff',r:4});
     for(const c of creatures) if(!c.dead&&c.zone===G.zone&&c.cfg.aggro>0&&dist2d(c.pos,G.playerPos)<55) base.push({x:c.pos.x,z:c.pos.z,color:'#ff5544',r:3.5});
+    G.mapEntities=creatures.filter(c=>!c.dead).map(c=>({x:c.pos.x,z:c.pos.z,hostile:c.cfg.aggro>0,under:c.zone==='underground'}));
     G.markers=base;
     ui.drawMinimap(G);
   }
@@ -1624,6 +1657,7 @@ function init(){
   });
   $('btn-settings-menu').addEventListener('click',()=>ui.openPanel('settings'));
   addEventListener('pointerdown',()=>sound.init(),{once:false});
+  scene.traverse(o=>{ if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial){ o.material.envMapIntensity=0.3; envMats.add(o.material); } });
   addEventListener('resize',()=>{
     camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);

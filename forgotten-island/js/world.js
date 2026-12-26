@@ -65,7 +65,10 @@ export function setupLights(scene){
   sun.shadow.bias=-0.00035; sun.shadow.normalBias=0.18; sun.shadow.radius=2;
   scene.add(sun); scene.add(sun.target);
   const amb = new THREE.AmbientLight(0x334455, 0.35); scene.add(amb);
-  return { hemi, sun, amb };
+  // Bounce/fill light (sky+ocean bounce opposite the sun) — part of the ambient rig.
+  const fill = new THREE.DirectionalLight(0xbfe3ff, 0.0);
+  fill.castShadow=false; scene.add(fill); scene.add(fill.target);
+  return { hemi, sun, amb, fill };
 }
 // Soft directional shadows (PCFSoft = 3x3 Poisson PCF kernel in three.js).
 // Quality scales the shadow-map resolution; normalBias removes terrain acne.
@@ -210,7 +213,7 @@ export class World {
 
   // ---------- ocean shader: waves + sun glint + shore foam ----------
   buildOcean(){
-    this.oceanUniforms={ uTime:{value:0}, uSunDir:{value:new THREE.Vector3(0,1,0)}, uNight:{value:0}, uStorm:{value:0} };
+    this.oceanUniforms={ uTime:{value:0}, uSunDir:{value:new THREE.Vector3(0,1,0)}, uNight:{value:0}, uStorm:{value:0}, uNoise:{value:makeTileableNoiseTexture({size:256,seed:77,octaves:4,base:0.5,amp:0.5,repeat:1})} };
     const mat=new THREE.ShaderMaterial({
       uniforms:this.oceanUniforms, transparent:true, fog:true,
       vertexShader:`
@@ -223,7 +226,7 @@ export class World {
           gl_Position=projectionMatrix*viewMatrix*wp;
         }`,
       fragmentShader:`
-        uniform float uTime,uNight,uStorm; uniform vec3 uSunDir;
+        uniform float uTime,uNight,uStorm; uniform vec3 uSunDir; uniform sampler2D uNoise;
         varying vec3 vW; varying float vElev;
         void main(){
           vec3 V=normalize(cameraPosition-vW);
@@ -234,6 +237,10 @@ export class World {
           col=mix(col,col*0.45,uNight*0.75);
           col=mix(col,vec3(0.16,0.22,0.26),uStorm*0.6);
           vec3 N=normalize(vec3(sin(uTime*0.9+vW.x*0.16)*0.05,1.0,sin(uTime*0.7+vW.z*0.14)*0.05));
+          // two scrolling procedural-noise layers break up the specular (semi-realistic water)
+          float wn1=texture2D(uNoise, vW.xz*0.030+vec2(uTime*0.016,uTime*0.011)).r;
+          float wn2=texture2D(uNoise, vW.xz*0.085-vec2(uTime*0.013,uTime*0.019)).r;
+          N=normalize(N+vec3(wn1-0.5,0.0,wn2-0.5)*0.42);
           vec3 R=reflect(-normalize(uSunDir),N);
           float spec=pow(max(dot(R,V),0.0),90.0);
           col+=vec3(1.0,0.85,0.6)*spec*0.3*(1.0-uNight*0.85)*(1.0-uStorm*0.7);
@@ -324,7 +331,7 @@ export class World {
     const plainsGeo=new THREE.IcosahedronGeometry(2.3,1);
     { const p=plainsGeo.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i),y=p.getY(i),z=p.getZ(i); const h=Math.abs(Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453)%1; const s=0.86+h*0.3; p.setXYZ(i,x*s,y*s*0.82,z*s);} plainsGeo.computeVertexNormals(); }
     const canopyMat=new THREE.MeshStandardMaterial({ roughness:1, flatShading:true });
-    const canopyLeaf=new THREE.MeshStandardMaterial({ color:0x4d7d34, roughness:1, flatShading:true });
+    const canopyLeaf=windify(new THREE.MeshStandardMaterial({ color:0xcfe0b2, map:loadTex('grass.png',2,2), roughness:1, flatShading:true }),0.035);
     const trees=[
       collect(240,(x,z,h)=>h>2.2&&h<17&&slopeAt(x,z)<0.8&&!nearSite(x,z,11)&&riverDist(x,z)>6).map(p=>({...p,pos:new THREE.Vector3(p.x,p.h+2.4,p.z),scale:new THREE.Vector3(1,1,1).multiplyScalar(0.85+rng()*0.6)})),
     ];
@@ -335,7 +342,7 @@ export class World {
     trees[0].forEach(p=>{ this.reg(p.pos.x,p.pos.z,0.55); this.harvestTrees.push({x:p.pos.x,z:p.pos.z,y:p.h,type:'broadleaf'}); });
 
     // dark forest twisted trees
-    const darkMat=new THREE.MeshStandardMaterial({ color:0x2e4023, roughness:1, flatShading:true });
+    const darkMat=windify(new THREE.MeshStandardMaterial({ color:0x7d9470, map:loadTex('grass.png',2,2), roughness:1, flatShading:true }),0.03);
     const darkList=collect(110,(x,z,h)=>h>1.5&&h<15&&Math.hypot(x+95,z+45)<52&&!nearSite(x,z,9)).map(p=>({pos:new THREE.Vector3(p.x,p.h+2.2,p.z),scale:new THREE.Vector3(1.1,0.9,1.1).multiplyScalar(0.9+rng()*0.5),x:p.x,z:p.z}));
     blob(new THREE.CylinderGeometry(0.32,0.6,4.4,6).translate(0,2.2,0), new THREE.MeshStandardMaterial({map:loadTex('bark.png',1,2),color:0x8a7a66,roughness:1}), darkList.map(p=>({...p,pos:new THREE.Vector3(p.pos.x,p.pos.y-2.4,p.pos.z)})));
     blob(plainsGeo, darkMat, darkList);
@@ -346,7 +353,7 @@ export class World {
     const pineGeo=mergeGeometries(pineGeos);
     const pineList=collect(130,(x,z,h)=>h>13&&h<32&&slopeAt(x,z)<1.0&&!nearSite(x,z,9)).map(p=>({pos:new THREE.Vector3(p.x,p.h-0.2,p.z),scale:new THREE.Vector3(1,1,1).multiplyScalar(0.8+rng()*0.7),x:p.x,z:p.z}));
     blob(new THREE.CylinderGeometry(0.16,0.3,2.4,6).translate(0,1.2,0), this.mats.bark, pineList);
-    blob(pineGeo, new THREE.MeshStandardMaterial({color:0x33502e,roughness:1,flatShading:true}), pineList.map(p=>({...p,pos:new THREE.Vector3(p.pos.x,p.pos.y+1.6,p.pos.z)})));
+    blob(pineGeo, windify(new THREE.MeshStandardMaterial({color:0x9db894,map:loadTex('grass.png',2,2),roughness:1,flatShading:true}),0.03), pineList.map(p=>({...p,pos:new THREE.Vector3(p.pos.x,p.pos.y+1.6,p.pos.z)})));
     pineList.forEach(p=>{ this.reg(p.x,p.z,0.5); this.harvestTrees.push({x:p.x,z:p.z,y:p.pos.y,type:'pine'}); });
 
     // rocks everywhere

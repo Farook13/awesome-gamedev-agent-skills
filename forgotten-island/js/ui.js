@@ -64,7 +64,7 @@ export class UI {
   worldToMap(x,z,size){ return [ (x/420+0.5)*size, (z/420+0.5)*size ]; }
   drawMinimap(G){
     const cv=$('minimap'); if(!cv) return; const ctx=cv.getContext('2d');
-    const S=cv.width;
+    const S=cv.width; const now=performance.now()/1000;
     ctx.clearRect(0,0,S,S);
     if(G.zone==='underground'){
       ctx.fillStyle='#10161c'; ctx.fillRect(0,0,S,S);
@@ -73,38 +73,74 @@ export class UI {
       ctx.fillStyle='#ff7ab0'; ctx.beginPath(); ctx.arc(S/2,S*0.18,7,0,7); ctx.fill();
       ctx.fillStyle='#ffd166'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
       ctx.fillText('♥ HEART',S/2,S*0.30);
+      // live hostile dots underground
+      if(G.mapEntities) for(const e of G.mapEntities){
+        if(!e.under) continue;
+        const dx=(e.x-G.playerPos.x), dz=(e.z-G.playerPos.z); const sc=S/120;
+        if(Math.abs(dx*sc)>S/2||Math.abs(dz*sc)>S/2) continue;
+        ctx.fillStyle=e.hostile?'#ff5544':'rgba(255,255,255,.85)';
+        ctx.beginPath(); ctx.arc(S/2+dx*sc,S/2+dz*sc,3,0,7); ctx.fill();
+      }
       this.drawPlayerArrow(ctx,S/2,S/2,G.yaw,7,'#fff');
       return;
     }
     ctx.save(); ctx.beginPath(); ctx.arc(S/2,S/2,S/2,0,7); ctx.clip();
-    // north-up, player-centred crop: map meters visible ~ 210
     const view=210, scale=S/view;
-    const [cx,cz]=this.worldToMap(G.playerPos.x,G.playerPos.z,S);
     const srcS=this.terrainCanvas.width;
     const sx=(G.playerPos.x/420+0.5)*srcS - (view/2/420)*srcS;
     const sy=(G.playerPos.z/420+0.5)*srcS - (view/2/420)*srcS;
     const sw=(view/420)*srcS;
     ctx.drawImage(this.terrainCanvas, sx,sy,sw,sw, 0,0,S,S);
-    // objective
+    // fog of war: unexplored 12m cells dim in real time
+    if(G.explored){
+      const cell=12, cs=cell*scale;
+      const cx0=Math.floor((G.playerPos.x-view/2)/cell), cx1=Math.floor((G.playerPos.x+view/2)/cell);
+      const cz0=Math.floor((G.playerPos.z-view/2)/cell), cz1=Math.floor((G.playerPos.z+view/2)/cell);
+      ctx.fillStyle='rgba(5,12,22,.62)';
+      const pcx=Math.floor(G.playerPos.x/cell), pcz=Math.floor(G.playerPos.z/cell);
+      for(let cx=cx0;cx<=cx1;cx++) for(let cz=cz0;cz<=cz1;cz++){
+        if(G.explored.has(cx+','+cz)) continue;
+        if(Math.max(Math.abs(cx-pcx),Math.abs(cz-pcz))<=2) continue; // always see your surroundings
+        const px=S/2+(cx*cell+cell/2-G.playerPos.x)*scale, py=S/2+(cz*cell+cell/2-G.playerPos.z)*scale;
+        ctx.fillRect(px-cs/2,py-cs/2,cs+1,cs+1);
+      }
+    }
+    if(G.isNight){ ctx.fillStyle='rgba(6,10,44,.25)'; ctx.fillRect(0,0,S,S); }
+    // heading cone (live)
+    const ang=Math.atan2(G.forward.z,G.forward.x);
+    ctx.fillStyle='rgba(255,255,255,.13)';
+    ctx.beginPath(); ctx.moveTo(S/2,S/2);
+    ctx.arc(S/2,S/2,S*0.36,ang-0.42,ang+0.42); ctx.closePath(); ctx.fill();
+    // live creature markers
+    if(G.mapEntities) for(const e of G.mapEntities){
+      if(e.under) continue;
+      const dx=(e.x-G.playerPos.x)*scale, dy=(e.z-G.playerPos.z)*scale;
+      if(Math.abs(dx)>S/2||Math.abs(dy)>S/2) continue;
+      ctx.fillStyle=e.hostile?'#ff5544':'rgba(255,255,255,.85)';
+      ctx.beginPath(); ctx.arc(S/2+dx,S/2+dy,e.hostile?3:2.2,0,7); ctx.fill();
+    }
+    // objective (pulsing)
     if(G.objectivePos){
-      const [ox,oy]=this.worldToMap(G.objectivePos.x,G.objectivePos.z,S);
       const dx=(G.objectivePos.x-G.playerPos.x)*scale, dy=(G.objectivePos.z-G.playerPos.z)*scale;
       const cl=(v)=>Math.max(14,Math.min(S-14,v));
+      const r=7+Math.sin(now*4)*1.6;
       ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#7a4d00'; ctx.lineWidth=2;
-      ctx.beginPath(); ctx.arc(cl(S/2+dx),cl(S/2+dy),7,0,7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cl(S/2+dx),cl(S/2+dy),r,0,7); ctx.fill(); ctx.stroke();
       ctx.fillStyle='#5a3c00'; ctx.font='bold 9px sans-serif'; ctx.textAlign='center'; ctx.fillText('!',cl(S/2+dx),cl(S/2+dy)+3);
     }
-    // campfires / placed
     if(G.markers) for(const m of G.markers){
       const dx=(m.x-G.playerPos.x)*scale, dy=(m.z-G.playerPos.z)*scale;
       if(Math.abs(dx)>S/2||Math.abs(dy)>S/2) continue;
-      ctx.fillStyle=m.color; ctx.beginPath(); ctx.arc(S/2+dx,S/2+dy,m.r||4,0,7); ctx.fill();
+      const rr=(m.r||4)+(m.color==='#ff9540'?Math.sin(now*7+m.x)*0.8:0);
+      ctx.fillStyle=m.color; ctx.beginPath(); ctx.arc(S/2+dx,S/2+dy,rr,0,7); ctx.fill();
     }
     this.drawPlayerArrow(ctx,S/2,S/2,G.yaw,8,'#ffffff');
     ctx.restore();
     ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(S/2,S/2,S/2-1,0,7); ctx.stroke();
     ctx.fillStyle='#fff'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center';
     ctx.fillText('N',S/2,16);
+    ctx.font='bold 10px sans-serif';
+    ctx.fillText(`${Math.round(G.playerPos.x)}, ${Math.round(G.playerPos.z)}`,S/2,S-7);
   }
   drawPlayerArrow(ctx,x,y,yaw,r,color){
     // yaw: our forward vector is (sin(yaw), 0, -cos(yaw))? see main. Arrow angle on north-up map:
@@ -139,32 +175,62 @@ export class UI {
     ctx.fillStyle='#ffb347'; ctx.beginPath(); ctx.moveTo(W/2-6,4); ctx.lineTo(W/2+6,4); ctx.lineTo(W/2,12); ctx.closePath(); ctx.fill();
   }
   drawWorldMap(cv,G){
-    const ctx=cv.getContext('2d'); const S=cv.width;
+    const ctx=cv.getContext('2d'); const S=cv.width; const now=performance.now()/1000;
     ctx.drawImage(this.terrainCanvas,0,0,S,S);
+    if(G.isNight){ ctx.fillStyle='rgba(6,10,44,.22)'; ctx.fillRect(0,0,S,S); }
+    // fog of war over unexplored cells (live)
+    if(G.explored){
+      const cell=12, cs=S*cell/420;
+      ctx.fillStyle='rgba(5,12,22,.55)';
+      const pcx=Math.floor(G.playerPos.x/cell), pcz=Math.floor(G.playerPos.z/cell);
+      for(let cx=-18;cx<=17;cx++) for(let cz=-18;cz<=17;cz++){
+        if(G.explored.has(cx+','+cz)) continue;
+        if(Math.max(Math.abs(cx-pcx),Math.abs(cz-pcz))<=1) continue;
+        const x=((cx*cell)/420+0.5)*S, y=((cz*cell)/420+0.5)*S;
+        ctx.fillRect(x,y,cs+1,cs+1);
+      }
+    }
     const W2M=(x,z)=>this.worldToMap(x,z,S);
-    // regions
+    // live creature dots (surface population + lab horrors)
+    if(G.mapEntities) for(const e of G.mapEntities){
+      if(G.zone==='underground' ? !e.under : e.under) continue;
+      const [x,y]=W2M(e.x,e.z);
+      ctx.fillStyle=e.hostile?'#ff5544':'rgba(255,255,255,.9)';
+      ctx.beginPath(); ctx.arc(x,y,e.hostile?3.4:2.6,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=1; ctx.stroke();
+    }
     ctx.font='bold 15px sans-serif'; ctx.textAlign='left';
     REGIONS.filter(r=>r.id!=='heart').forEach(r=>{
       const [x,y]=W2M(r.x,r.z);
-      ctx.fillStyle='rgba(0,0,0,.55)'; ctx.fillRect(x+8,y-13,ctx.measureText(r.name).width+10,20);
-      ctx.fillStyle='#fff'; ctx.fillText(r.name,x+13,y+2);
+      const exploredRegion=G.visited&&G.visited[r.id];
+      ctx.fillStyle=exploredRegion?'rgba(0,0,0,.55)':'rgba(0,0,0,.38)'; ctx.fillRect(x+8,y-13,ctx.measureText(r.name).width+10,20);
+      ctx.fillStyle=exploredRegion?'#fff':'rgba(255,255,255,.75)'; ctx.fillText(r.name,x+13,y+2);
       ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.arc(x,y,4,0,7); ctx.fill();
     });
     if(G.objectivePos&&G.zone!=='underground'){
       const [x,y]=W2M(G.objectivePos.x,G.objectivePos.z);
-      ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fill();
-      ctx.strokeStyle='#7a4d00'; ctx.lineWidth=2.5; ctx.stroke();
-      ctx.fillStyle='#5a3c00'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.fillText('!',x,y+5); ctx.textAlign='left';
+      const r=9+Math.sin(now*4)*3;
+      ctx.strokeStyle='rgba(255,210,63,.85)'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.stroke();
+      ctx.fillStyle='#ffd23f'; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill();
+      ctx.fillStyle='#5a3c00'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('!',x,y+4); ctx.textAlign='left';
     }
     if(G.markers) for(const m of G.markers){ const [x,y]=W2M(m.x,m.z); ctx.fillStyle=m.color; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill(); }
-    if(G.sarahPos&&G.flags.sarahFound){ const [x,y]=W2M(G.sarahPos.x,G.sarahPos.z); ctx.fillStyle='#4be1ff'; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill(); }
-    // player arrow (north-up full map)
+    if(G.sarahPos&&G.flags.sarahFound&&!G.sarahGone){ const [x,y]=W2M(G.sarahPos.x,G.sarahPos.z); ctx.fillStyle='#4be1ff'; ctx.beginPath(); ctx.arc(x,y,6,0,7); ctx.fill(); }
+    // player heading cone + arrow
     const [px,py]=W2M(G.playerPos.x,G.playerPos.z);
+    const ang=Math.atan2(G.forward.z,G.forward.x);
+    ctx.fillStyle='rgba(255,255,255,.16)';
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.arc(px,py,36,ang-0.4,ang+0.4); ctx.closePath(); ctx.fill();
     ctx.save(); ctx.translate(px,py); ctx.rotate(-G.yaw+Math.PI);
     ctx.fillStyle='#fff'; ctx.strokeStyle='#000'; ctx.lineWidth=2;
     ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(8,9); ctx.lineTo(0,4); ctx.lineTo(-8,9); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
-    ctx.fillStyle='#fff'; ctx.font='bold 17px sans-serif'; ctx.fillText('N ↑',14,24);
+    ctx.fillStyle='#fff'; ctx.font='bold 17px sans-serif'; ctx.textAlign='left'; ctx.fillText('N ↑',14,24);
+    ctx.textAlign='right';
+    const wIcon=G.weather==='storm'?'⛈':G.weather==='rain'?'🌧':(G.isNight?'🌙':'☀️');
+    ctx.fillText(`${wIcon} Day ${G.day} ${G.clockText||''}`,S-14,24);
+    ctx.textAlign='left';
   }
   // ---------- HUD updates ----------
   updateHUD(G){
@@ -299,10 +365,14 @@ export class UI {
     this.wirePanel(kind);
     if(kind==='map'){
       const cv=document.createElement('canvas'); cv.id='big-map'; cv.width=cv.height=760;
-      const host=c.querySelector('.map-host'); if(host){ host.replaceChildren(cv); this.drawWorldMap(cv,G); }
-    }
+      const host=c.querySelector('.map-host');
+      if(host){ host.replaceChildren(cv); this._bigMapCanvas=cv; this.drawWorldMap(cv,G); }
+      if(this._mapTimer) clearInterval(this._mapTimer);
+      this._mapTimer=setInterval(()=>{ if(this.currentPanel==='map'&&this._bigMapCanvas) this.drawWorldMap(this._bigMapCanvas,this.G); },600);
+    } else if(this._mapTimer){ clearInterval(this._mapTimer); this._mapTimer=null; }
   }
   closePanel(){
+    if(this._mapTimer){ clearInterval(this._mapTimer); this._mapTimer=null; }
     if($('modal').classList.contains('hidden')) return;
     $('modal').classList.add('hidden'); this.currentPanel=null;
     this.cb.onPanelOpen&&this.cb.onPanelOpen(false);

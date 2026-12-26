@@ -1,0 +1,121 @@
+# THE FORGOTTEN ISLAND
+
+A complete, playable **open-world survival game in the browser** (PC + mobile), built from the
+design doc: shipwreck opening → learn to survive → notebook mystery → military radio → FIND SARAH →
+ancient ruins & Heart Seals → repair the radio tower → the Great Storm → the underground Heart
+Chamber → **THE GUARDIAN** boss fight → **3 endings** (Escape / Guardian / Sacrifice) → free-roam survival.
+
+![key art](assets/images/poster.jpg)
+
+## Play it
+
+```bash
+cd forgotten-island
+python3 -m http.server 8000        # or: npx serve .
+# open http://localhost:8000
+```
+
+No build step and no CDN: Three.js is vendored in `assets/vendor/`. Progress autosaves to
+`localStorage` (Continue on the menu). Works in a static preview/host too.
+
+### Controls
+
+| Action | PC | Mobile |
+|---|---|---|
+| Move | WASD / arrows | left joystick |
+| Look | mouse (click to capture; drag works too) | drag right side |
+| Attack / gather | Left mouse (hold bow to draw) | ⚔️ button |
+| Interact | E | E button |
+| Jump / swim up | Space | ⬆️ |
+| Sprint | Shift | 🏃 toggle |
+| Inventory / Craft / Build / Map / Journal | I / C / B / M / J | 🎒 🔨 🏕️ 🗺️ 📖 buttons |
+| Rotate building | R | — (45° steps on confirm tap too) |
+| Weapons | 1–6 or click the bottom slots | tap the bottom slots |
+| Pause | Esc | ⏸️ |
+
+**Story path:** wreck beach tutorials → old-house notebook (west) → military radio (east) →
+FIND SARAH (north-east research station) → gather scrap/wire → ancient map + 3 Heart Seals (ruins) →
+repair the north mountain tower → survive the Great Storm → enter the glowing fissure (south-west) →
+play a recording → destroy 4 pylons → defeat the Guardian → use the Heart terminal to choose the ending.
+
+## What's inside — "everything, from the sand to the sun"
+
+### Code map (`js/`)
+| File | Role |
+|---|---|
+| `main.js` | engine glue: loop, player controller, survival, combat, crafting/building, storm & boss scripting, save/load, input |
+| `terrain.js` | the island heightfield — **one analytic function** drives the mesh, ground physics, minimap, placement and the printed map |
+| `world.js` | terrain/ocean shaders, sky-sun-moon dome, lights, vegetation, shipwreck, house, military base, research station, tower, ruins, caves, Heart Chamber, resource nodes, player buildings |
+| `physics.js` | gravity, ground follow, swimming buoyancy, spatial-grid circle/AABB colliders, separation steering, gravity projectiles |
+| `creatures.js` | crabs, deer, boar, mutated boar, jungle cats, wolves, birds, leaping river fish, **Sarah AI**, **THE GUARDIAN** |
+| `items.js` | 40+ items, all recipes, all 10 buildings |
+| `story.js` | opening cinematic, dialogues, recordings, chapter quest chain, 3 endings |
+| `audio.js` | procedural WebAudio: ambience mix by location/weather + synth cues + generative music |
+| `ui.js` | HUD, compass, minimap/world map, inventory/craft/build/journal/settings panels, dialogue & cinematic UI |
+
+### Textures (`assets/textures/`, generated — see `tools/generate_assets.py`)
+`sand` (beach grains/ripples) · `grass` · `forest_floor` (leaf litter) · `rock` · `bark` (vertical
+streaks) · `wood_planks` · `stone_bricks` (mossy ruins) · `rusted_metal` (military/lab salvage) ·
+`canvas` (tents/sail) · `palm_leaf` (alpha fronds) · `volcanic` (basalt) · `detail_noise` (terrain
+detail multiply). Terrain colour zones blend sand → grass → dark-forest floor → mud → rock by
+height/slope/region in `world.js`, so the beaches, river banks, Dark Forest and summit all read
+differently.
+
+**PBR map set** (`assets/textures/pbr/`, derived procedurally in the generator): every base texture
+also ships a **normal map** (Sobel from the surface height, wrap-tiled), a **roughness map**
+(per-material range, e.g. rusted metal 0.38–0.85 vs sand 0.92+) and an **AO map** (cavity/grime
+from height-vs-blur), all applied in `pbrMaterial()` (`world.js`). The terrain additionally uses
+**runtime tileable value-noise fBm** (`js/noise.js`) for its detail albedo + a Sobel normal map,
+and **baked vertex AO** in the heightfield hollows. Shadows are **soft PCF directional shadows**
+(`PCFSoftShadowMap`, quality-scaled 512/1024/2048 maps, `normalBias` anti-acne) — see
+`configureShadows()` in `world.js`. Regenerate anytime:
+
+```bash
+pip install Pillow numpy && python3 tools/generate_assets.py
+```
+
+### Audio (`assets/audio/`, generated WAV loops + live synthesis)
+Loops: `ocean.wav` (swell), `wind.wav`, `rain.wav`, `campfire.wav` (crackle), `thunder.wav`,
+`birds.wav` — mixed live by distance to shore/fire, altitude and weather. Synthesized cues:
+chop/mine/swing, craft, eat/drink, hurt, splash, thunder, bow, rifle, explosion, radio static/beeps,
+Guardian roar, heartbeat at low health, quest chime, plus a soft generative pad/pluck score that
+tenses during the storm and boss fight. 🔊 button mutes.
+
+### Lighting (`world.js` + `main.js`)
+Shader sky dome (gradient, sun disc + glow, moon, hashed stars), hemisphere + ambient + a shadowed
+directional **sun that orbits** (and becomes blue moonlight at night), exponential fog that thickens
+at night/in the Dark Forest/during storms/underground, ACES tone mapping, and point lights for
+campfires (nearest 3 lit), torches, the tower beacon, the fissure portal and the Heart/pylons.
+Water shader adds sun glint and animated shore foam; ocean waves grow in storms.
+
+### Mapping
+Live minimap (north-up, player-centred: campfires, Sarah, hostiles, objective), compass ribbon with
+objective tick, objective light-beacon in-world, and a full world map (M) over the painted survey
+`assets/images/island-map.png` with all 8 regions labelled — terrain colours are sampled from the
+same heightfield the game runs on.
+
+### Physics
+Custom character controller (acceleration, slope slowdown, jump, fall damage), buoyancy swimming,
+spatial-grid colliders for trees/rocks/structures, creature separation, and pooled projectiles with
+gravity (arrows, rifle rounds, Guardian bolts). Raft sailing floats on the wave function.
+
+### Systems
+- **Survival:** health/hunger/thirst/energy, eating, drinking (river/filter/collector/coconut), cooking, bandages, sleeping, respawn at shelter.
+- **Gathering:** trees (chop), stick/stone piles, berry bushes, mango trees, coconut palms, mineral & crystal rocks, searchable wreck/military/research/ruin crates.
+- **Crafting:** stone axe → spear → machete/bow/rifle, torch, rope/cloth, filters, bandages, cooked food, raft (station + unlock gated).
+- **Building:** campfire, shelter, bed, wall, storage, workbench, farm plot (grows & harvests), spike trap (damages creatures), rain collector, torch post — with ghost placement validation.
+- **Creatures & combat:** wander/flee/aggression AI (worse at night), melee/bow/rifle combat, loot (meat/hide/bone). Sarah follows, fights at range, teleports to catch up, and is story-essential.
+- **Boss:** the Guardian — dormant in the Heart Chamber, wakes with a roar; shielded until its 4 pylons fall; 3 phases (faster bolts, claw sweeps, summons); Sarah targets it once the shield drops.
+- **Weather & time:** clear/rain/storm cycles, lightning, day/night (420 s days), the scripted Great Storm night; regions darken/discover as you roam.
+- **8 regions:** Shipwreck Beach, Green Forest, River Valley (carved river + waterfall + leaping fish), Dark Forest, Mountain Region, Military Base, Ancient Ruins, Heart Chamber.
+
+## Honest scope notes
+Stylised low-poly procedural art (no external model packs), dialogue is text with radio/synth
+voice cues rather than recorded VO, the Heart Chamber is a teleport arena inside the mountain
+cave system rather than long tunnel networks, and the raft is simple point-and-sail. Everything
+in the design doc's systems list is playable; post-ending free-roam continues indefinitely.
+
+
+## Live maps & ambient lighting (2026 update)
+- **Live minimap + world map**: fog-of-war over 12 m cells you haven't explored (saved with your game), live creature dots (red = hostile), heading cone, pulsing objective marker, coordinates and zone names; the big map redraws every 600 ms while open.
+- **Ambient/IBL lighting**: a PMREM environment baked from the sky dome lights all PBR materials; intensity follows the time of day. Hemisphere + ambient bounce fill, a counter-sun sky fill light, blob contact shadows under creatures/Sarah/the Guardian, a sun-glow sprite, two-layer noise-perturbed ocean specular, wind-swaying textured canopies, and a subtle cinematic colour-grade overlay.
