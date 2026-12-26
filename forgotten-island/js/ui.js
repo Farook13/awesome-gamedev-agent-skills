@@ -255,19 +255,23 @@ export class UI {
   }
   renderWeaponBar(G){
     const bar=$('weapon-bar'); if(!bar) return;
-    const owned=WEAPON_ORDER.filter(w=>G.inventory[w]>0).concat(G.inventory.raftKit>0?['raftKit']:[]);
-    const key=owned.join(',')+'|'+G.equipped;
-    if(bar._key===key) return; bar._key=key;
+    const weapons=WEAPON_ORDER.filter(w=>G.inventory[w]>0).concat(G.inventory.raftKit>0?['raftKit']:[]);
+    const rest=Object.keys(ITEMS).filter(id=>G.inventory[id]>0&&!weapons.includes(id)&&!ITEMS[id].quest);
+    const slots=weapons.concat(rest).slice(0,10);
+    const sig=slots.map(id=>id+'x'+G.inventory[id]).join(',')+'|'+G.equipped;
+    if(bar._key===sig) return; bar._key=sig;
     bar.innerHTML='';
-    owned.forEach(id=>{
+    slots.forEach((id,i)=>{
       const it=ITEMS[id]; const b=document.createElement('button');
       b.className='wslot'+(G.equipped===id?' active':'');
-      b.innerHTML=`<span>${it.icon}</span><small>${it.name}</small>`+(id==='rifle'?`<span class="cnt">${G.inventory.ammo||0}</span>`:'');
-      b.title=`${it.name} — click to equip`;
-      b.addEventListener('click',()=>this.cb.onEquip&&this.cb.onEquip(id));
+      b.innerHTML=`<span class="hs-key">${i+1}</span><span>${it.icon}</span>`+(it.tool?'':`<span class="hs-cnt">×${G.inventory[id]}</span>`);
+      b.title=`${it.name} — ${it.desc}`;
+      if(it.tool) b.addEventListener('click',()=>this.cb.onEquip&&this.cb.onEquip(id));
+      else if(it.food||it.water||it.heal||it.use) b.addEventListener('click',()=>this.cb.onUseItem&&this.cb.onUseItem(id));
       bar.appendChild(b);
     });
-    if(owned.length===0) bar.innerHTML='<div class="wslot" style="opacity:.5">✊<small>Fists</small></div>';
+    for(let i=slots.length;i<10;i++){ const e=document.createElement('div'); e.className='wslot empty'; bar.appendChild(e); }
+    if(slots.length===0&&bar.firstChild) bar.firstChild.innerHTML='✊';
   }
   setToolTip(text){ const e=$('tool-tip'); if(e) e.textContent=text||''; }
   setInteract(label){

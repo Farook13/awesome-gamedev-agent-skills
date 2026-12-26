@@ -150,3 +150,24 @@ in the design doc's systems list is playable; post-ending free-roam continues in
   by fresnel sky reflections + IBL probes, GI by baked AO + IBL + SSAO; 4K/8K texture sets would
   need hundreds of MB of VRAM and crash phones (the terrain instead uses a 1536² painted albedo +
   shader detail octaves, which reads sharper than a static 4K map at distance).
+
+
+## Reference-scene pass — golden-hour camp & HUD
+Matching the composition of a photoreal survivor-camp reference (within WebGL limits):
+- **Golden-hour grade**: the colour-grade pass now warms the whole frame as the sun nears the
+  horizon (uWarm driven by sun elevation), stronger sunset sky palette, lifted twilight fill so
+  dusk stays readable.
+- **Rebuilt humans**: tapered two-part arms with skin forearms/hands, neck + jaw, two-part torso
+  and pelvis, backpack with lid, bedroll and pocket; Sarah gets a bun, hair fall, narrower
+  shoulders, wider hips, shorts and bare feet. Same animation pivots as before.
+- **Campfire**: stone ring + teepee logs (unchanged) now with a rising smoke column (6 animated
+  puffs) over the flickering flame/light.
+- **Lean-to shelter**: tall front poles, low back poles, ridge pole and a slanted woven-thatch
+  roof (procedural strand texture) replacing the flat leaf slab.
+- **World dressing**: larger drooping palm fronds with coconut clusters, 550 fern/broad-leaf
+  undergrowth plants in damp/shady spots, five displaced sea-stack rock islets offshore, and a
+  waterfall rebuilt with a rocky cliff, three fall strips and pulsing mist puffs at the pool.
+- **HUD like the reference**: quest checklist top-left (gold border + checkbox), survival bars
+  bottom-left with circular icons (green health, pale bars), clock top-right, minimap under it,
+  icon column mid-right, desktop key hints bottom-right, and a 10-slot hotbar bottom-center
+  (weapons equip on click, consumables use on click, counts and key numbers shown).

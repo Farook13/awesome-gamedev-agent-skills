@@ -52,6 +52,18 @@ function grassBladeTex(){
   }
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
 }
+// Woven thatch texture for lean-to roofs (vertical straw strands)
+function thatchTex(){
+  const c=document.createElement('canvas'); c.width=c.height=256;
+  const g=c.getContext('2d'); g.fillStyle='#7a6238'; g.fillRect(0,0,256,256);
+  const rng=mulberry32(5150);
+  for(let i=0;i<900;i++){
+    const x=rng()*256, y=rng()*256, len=22+rng()*30;
+    g.strokeStyle=`hsl(${38+rng()*16},${30+rng()*25}%,${22+rng()*26}%)`;
+    g.lineWidth=1+rng()*1.6; g.beginPath(); g.moveTo(x,y); g.lineTo(x+(rng()-0.5)*5,y+len); g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,2); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
 // Leaf-cluster card texture: hundreds of painted leaves, denser/brighter to the centre
 function leafClusterTex(seed=99){
   const c=document.createElement('canvas'); c.width=c.height=256;
@@ -92,6 +104,7 @@ function landHeightTexture(){
   t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; return t;
 }
 export const glowTex  = () => canvasSprite('rgba(160,240,255,1)','rgba(40,140,255,0)');
+export const smokeTex = () => canvasSprite('rgba(235,240,245,0.9)','rgba(235,240,245,0)');
 
 const windUniform = { value:0 };
 function windify(mat, amp=0.14){
@@ -197,7 +210,7 @@ export class World {
       glow:  new THREE.SpriteMaterial({ map:glowTex(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }),
     };
     this.buildTerrain(); this.buildOcean(); this.buildRiver(); this.buildWaterfall();
-    this.buildVegetation(); this.buildShipwreck(); this.buildOldHouse(); this.buildMilitary();
+    this.buildVegetation(); this.buildSeaStacks(); this.buildShipwreck(); this.buildOldHouse(); this.buildMilitary();
     this.buildResearch(); this.buildTower(); this.buildRuins(); this.buildCaves();
     this.buildUnderground(); this.buildClouds(); this.buildNodes(); this.buildBeacon();
   }
@@ -392,12 +405,27 @@ export class World {
     const g=new THREE.Group(); const x=-18,z=-70; const gy=groundHeight(x,z);
     const tex=loadTex('detail_noise.png',1,3);
     const mat=new THREE.MeshBasicMaterial({ color:0xbfeaff, transparent:true, opacity:0.55, map:tex, side:THREE.DoubleSide });
-    const fall=new THREE.Mesh(new THREE.PlaneGeometry(5,9),mat);
-    fall.position.set(x,gy+4.5,z+2); g.add(fall);
+    const cliff=new THREE.Mesh(new THREE.DodecahedronGeometry(6.5,1),this.mats.rock);
+    { const cp=cliff.geometry.attributes.position;
+      for(let i=0;i<cp.count;i++){ const px=cp.getX(i),py=cp.getY(i),pz=cp.getZ(i);
+        const hh=Math.abs(Math.sin(px*12.9898+py*78.233+pz*37.719)*43758.5453)%1; const sc=0.85+hh*0.3; cp.setXYZ(i,px*sc,py*sc,pz*sc); }
+      cliff.geometry.computeVertexNormals(); }
+    cliff.scale.set(1.15,1.5,0.8); cliff.position.set(x-1,gy+3.2,z-2.5); cliff.castShadow=true; cliff.receiveShadow=true; g.add(cliff);
+    for(const [ox,hh2,ww] of [[-1.5,9.5,1.7],[0.4,11,2.6],[2.0,8.5,1.3]]){
+      const fall=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh2),mat);
+      fall.position.set(x+ox,gy+hh2/2+0.6,z+1.2); fall.rotation.x=0.06; g.add(fall);
+    }
     const foam=new THREE.Mesh(new THREE.CircleGeometry(3.6,18), new THREE.MeshBasicMaterial({color:0xeaf7ff,transparent:true,opacity:0.7}));
     foam.rotation.x=-Math.PI/2; foam.position.set(x,Math.max(WATER_Y+0.25,groundHeight(x,z+4)+0.4),z+3); g.add(foam);
+    const mtex=cloudSpriteTex(); const puffs=[];
+    for(let i=0;i<3;i++){
+      const pm=new THREE.SpriteMaterial({map:mtex,color:0xeaf4fa,transparent:true,opacity:0.25,depthWrite:false});
+      const ps=new THREE.Sprite(pm); ps.scale.set(7,3.4,1); ps.position.set(x-2+i*2,gy+1.2,z+3.4); ps.renderOrder=5; g.add(ps);
+      puffs.push({pm,ph:i*2.1});
+    }
     this.scene.add(g); this.waterfallTex=tex;
-    this.dynamics.push({update:(dt)=>{ tex.offset.y-=dt*0.9; }});
+    this.dynamics.push({update:(dt,t)=>{ tex.offset.y-=dt*0.9;
+      for(const p of puffs) p.pm.opacity=0.18+0.12*Math.sin(t*0.7+p.ph); }});
   }
 
   // ---------- vegetation (instanced) ----------
@@ -415,23 +443,25 @@ export class World {
     // frond canopy: bent planes merged
     const fronds=[];
     for(let i=0;i<9;i++){
-      const f=new THREE.PlaneGeometry(0.85,3.6,1,5);
+      const f=new THREE.PlaneGeometry(1.25,4.6,1,6);
       const p=f.attributes.position;
-      for(let j=0;j<p.count;j++){ const y=p.getY(j); const t=(y+1.8)/3.6; p.setZ(j,-t*t*1.5); p.setX(j,p.getX(j)*(1-t*0.55)); }
-      f.translate(0,1.8,0); f.rotateX(-0.9); f.rotateY(i/9*Math.PI*2);
+      for(let j=0;j<p.count;j++){ const y=p.getY(j); const t=(y+2.3)/4.6; p.setZ(j,-t*t*2.1); p.setX(j,p.getX(j)*(1-t*0.5)); }
+      f.translate(0,2.3,0); f.rotateX(-1.0); f.rotateY(i/9*Math.PI*2);
       fronds.push(f);
     }
     const palmTopGeo=mergeGeometries(fronds); palmTopGeo.translate(0,5.1,0);
     const palmLeafMat=windify(this.mats.leaf.clone(),0.16);
     const palmIM=new THREE.InstancedMesh(palmTopGeo,palmLeafMat,palms.length);
+    const cocoParts=[]; for(const [cx,cy,cz] of [[0.24,5.0,0.1],[-0.2,4.92,-0.16],[0.02,5.12,-0.24]]){ const cs=new THREE.SphereGeometry(0.17,8,7); cs.translate(cx,cy,cz); cocoParts.push(cs); }
+    const cocoIM=new THREE.InstancedMesh(mergeGeometries(cocoParts), new THREE.MeshStandardMaterial({color:0x6d7a35,roughness:0.9}), palms.length);
     palms.forEach((p,i)=>{
       const tilt=rng()*0.22, dir=rng()*Math.PI*2;
       dummy.position.set(p.x,p.h-0.2,p.z); dummy.rotation.set(Math.cos(dir)*tilt,rng()*6.28,Math.sin(dir)*tilt);
       const s=0.95+rng()*0.6; dummy.scale.setScalar(s); dummy.updateMatrix();
-      trunkIM.setMatrixAt(i,dummy.matrix); palmIM.setMatrixAt(i,dummy.matrix);
+      trunkIM.setMatrixAt(i,dummy.matrix); palmIM.setMatrixAt(i,dummy.matrix); cocoIM.setMatrixAt(i,dummy.matrix);
       this.reg(p.x,p.z,0.5); this.harvestTrees.push({x:p.x,z:p.z,y:p.h,type:'palm'});
     });
-    trunkIM.castShadow=palmIM.castShadow=true; this.scene.add(trunkIM,palmIM);
+    trunkIM.castShadow=palmIM.castShadow=cocoIM.castShadow=true; this.scene.add(trunkIM,palmIM,cocoIM);
 
     const blob=(geo,mat,list,scaleFn)=>{
       const im=new THREE.InstancedMesh(geo,mat,list.length);
@@ -528,10 +558,44 @@ export class World {
     grassList.forEach((p,i)=>{ dummy.position.set(p.x,p.h,p.z); dummy.rotation.set(0,rng()*6.28,0); const s=0.85+rng()*0.95; dummy.scale.set(s,s*(0.9+rng()*0.5),s); dummy.updateMatrix(); gim.setMatrixAt(i,dummy.matrix); col.setHSL(0.24+rng()*0.06,0.42,0.6+rng()*0.4); gim.setColorAt(i,col); });
     gim.receiveShadow=true; this.scene.add(gim);
 
+    // ferns & broad-leaf undergrowth in damp/shady spots
+    const fernGeos=[];
+    for(let i=0;i<5;i++){
+      const pl=new THREE.PlaneGeometry(1.5,0.95,1,3);
+      const pp=pl.attributes.position;
+      for(let j=0;j<pp.count;j++){ const yy=pp.getY(j); const tt=(yy+0.475)/0.95; pp.setZ(j,-tt*tt*0.38); }
+      pl.translate(0,0.42,0); pl.rotateX(-0.62); pl.rotateY(i/5*Math.PI*2);
+      fernGeos.push(pl);
+    }
+    const fernGeo=mergeGeometries(fernGeos);
+    const fernMat=windify(new THREE.MeshStandardMaterial({map:leafTex,alphaTest:0.42,side:THREE.DoubleSide,roughness:1}),0.05);
+    const fernList=collect(550,(x,z,h)=>h>1.2&&h<15&&slopeAt(x,z)<0.8&&(riverDist(x,z)<26||Math.hypot(x+95,z+45)<55||h<4.5));
+    const fim=new THREE.InstancedMesh(fernGeo,fernMat,fernList.length);
+    fernList.forEach((p,i)=>{ dummy.position.set(p.x,p.h,p.z); dummy.rotation.set(0,rng()*6.28,0); const s=0.85+rng()*1.1; dummy.scale.set(s,s,s); dummy.updateMatrix(); fim.setMatrixAt(i,dummy.matrix); col.setHSL(0.28+rng()*0.05,0.45,0.55+rng()*0.3); fim.setColorAt(i,col); });
+    fim.receiveShadow=true; this.scene.add(fim);
+
     // bushes
     const bushList=collect(220,(x,z,h)=>h>1.6&&h<16&&!nearSite(x,z,8)).map(p=>({pos:new THREE.Vector3(p.x,p.h+0.55,p.z),scale:new THREE.Vector3(1,0.7,1).multiplyScalar(0.7+rng()*0.8),x:p.x,z:p.z}));
     blob(new THREE.IcosahedronGeometry(0.95,1), new THREE.MeshStandardMaterial({color:0x466e2e,roughness:1,flatShading:true}), bushList);
     bushList.forEach(p=>this.reg(p.x,p.z,0.7));
+  }
+
+  // ---------- offshore sea stacks (rocky islets on the horizon) ----------
+  buildSeaStacks(){
+    const stacks=[[152,176,15,34],[208,118,10,24],[-158,152,13,28],[-36,-214,12,26],[196,-160,16,36]];
+    for(const [sx,sz,sr,sh] of stacks){
+      const geo=new THREE.ConeGeometry(1,1,8,4);
+      const pp=geo.attributes.position;
+      for(let i=0;i<pp.count;i++){ const x=pp.getX(i),y=pp.getY(i),z=pp.getZ(i);
+        const hh=Math.abs(Math.sin(x*12.9898+y*78.233+z*37.719)*43758.5453)%1; const k=1+(hh-0.5)*0.95;
+        pp.setX(i,x*k); pp.setZ(i,z*k); pp.setY(i,y*(1+(hh-0.5)*0.14)); }
+      geo.computeVertexNormals();
+      const m=new THREE.Mesh(geo,this.mats.basalt);
+      m.scale.set(sr,sh,sr*(0.7+(((sx*7+sz*13)%10+10)%10)/22));
+      m.position.set(sx,sh/2-9,sz); m.rotation.y=((sx+sz)%7)/3; m.rotation.z=(((sx*3+sz)%5)-2)*0.035;
+      m.castShadow=true; m.receiveShadow=true; this.scene.add(m);
+      this.reg(sx,sz,sr*0.62);
+    }
   }
 
   // ---------- structures ----------
@@ -884,7 +948,7 @@ export class World {
     // opacity is driven by opts.mist from main.js (dawn/night humidity).
     this.mists=[];
     const mistTex=cloudSpriteTex();
-    const mistSpots=[[35,45],[18,18],[55,95],[72,78],[-58,-12],[-80,-35],[4,72]];
+    const mistSpots=[[35,45],[18,18],[4,72],[-58,-12],[-80,-35]]; // valley + dark forest (kept off the spawn beach)
     for(const [mx,mz] of mistSpots){
       const mm=new THREE.MeshBasicMaterial({map:mistTex,color:0xe8f2fb,transparent:true,opacity:0,depthWrite:false});
       const mg=new THREE.PlaneGeometry(85,30); mg.rotateX(-Math.PI/2);
@@ -1012,13 +1076,21 @@ export class World {
       for(let i=0;i<8;i++){ const a=i/8*6.28; const st=new THREE.Mesh(new THREE.DodecahedronGeometry(0.32,0),this.mats.rock); st.position.set(Math.cos(a)*1.05,0.22,Math.sin(a)*1.05); st.castShadow=true; g.add(st); }
       for(let i=0;i<4;i++){ const log=this.cyl(0.09,0.11,1.5,this.mats.bark,0,0.28,0,6,g); log.rotation.set(Math.PI/2.4,i*1.57,0); }
       flame(0,1.0,0,1.1);
+      { const sTex=smokeTex(); dyn.smoke=[];
+        for(let i=0;i<6;i++){
+          const sm=new THREE.SpriteMaterial({map:sTex,color:0x9aa4ab,transparent:true,opacity:0,depthWrite:false});
+          const sp=new THREE.Sprite(sm); sp.position.set(0,1.4,0); sp.renderOrder=6; g.add(sp);
+          dyn.smoke.push({sp,ph:i/6});
+        } }
       this.reg(pos.x,pos.z,1.25,dyn.zone);
     } else if(id==='shelter'||id==='bed'){
-      for(const [x,z] of [[-2,-1.6],[2,-1.6],[-2,1.6],[2,1.6]]) this.cyl(0.11,0.14,2.6,this.mats.bark,x,1.3,z,7,g);
-      const roof=this.box(5.2,0.16,4.4,new THREE.MeshStandardMaterial({map:loadTex('palm_leaf.png'),alphaTest:0.4,side:THREE.DoubleSide,color:0x9ab06a,roughness:1}),0,2.8,0,0,g);
-      roof.rotation.z=0.14;
-      if(id==='bed'){ this.box(2.6,0.35,1.4,this.mats.planks,0,0.45,0,0,g); this.box(2.5,0.25,1.3,new THREE.MeshStandardMaterial({color:0x6d8a44,roughness:1}),0,0.72,0,0,g); }
-      else { this.box(2.4,0.2,1.5,this.mats.canvas,0,0.35,0.6,0.3,g); }
+      const pole=(x,z,h)=>this.cyl(0.09,0.13,h,this.mats.bark,x,h/2,z,7,g);
+      pole(-2.1,1.5,2.9); pole(2.1,1.5,2.9); pole(-2.1,-1.5,1.5); pole(2.1,-1.5,1.5);
+      const ridge=this.cyl(0.07,0.07,4.9,this.mats.bark,0,2.84,1.5,7,g); ridge.rotation.z=Math.PI/2;
+      const thatch=new THREE.MeshStandardMaterial({map:thatchTex(),side:THREE.DoubleSide,roughness:1});
+      const roof=this.box(5.0,0.13,3.9,thatch,0,2.2,-0.05,0,g); roof.rotation.x=-Math.atan2(1.4,3.0);
+      if(id==='bed'){ this.box(2.6,0.35,1.4,this.mats.planks,0,0.45,-0.4,0,g); this.box(2.5,0.25,1.3,new THREE.MeshStandardMaterial({color:0x6d8a44,roughness:1}),0,0.72,-0.4,0,g); }
+      else { this.box(2.4,0.2,1.5,this.mats.canvas,0,0.35,0.5,0.3,g); }
       this.reg(pos.x,pos.z,2.2,dyn.zone);
     } else if(id==='wall'){
       this.box(4.6,2.7,0.35,this.mats.planks,0,1.35,0,0,g);
@@ -1057,6 +1129,10 @@ export class World {
     this.placed.push(dyn);
     this.dynamics.push({update:(dt,t)=>{
       if(dyn.flame){ const s=1+Math.sin(t*11+pos.x)*0.16+Math.sin(t*23)*0.07; dyn.flame.scale.set(1.1*s,1.55*s,1); }
+      if(dyn.smoke) for(const sm of dyn.smoke){ const cy=(t*0.13+sm.ph)%1;
+        sm.sp.position.set(Math.sin(t*0.9+sm.ph*9)*0.22*cy+cy*0.9, 1.3+cy*3.4, Math.cos(t*0.7+sm.ph*7)*0.18*cy);
+        const sc=0.55+cy*2.3; sm.sp.scale.set(sc,sc,1);
+        sm.sp.material.opacity=Math.sin(cy*Math.PI)*0.26; }
       if(dyn.light) dyn.light.intensity=24+Math.sin(t*13+pos.x*2)*5+Math.sin(t*29)*3;
       if(dyn.sprouts){ const sc=Math.min(1.3,0.35+dyn.age/50); dyn.sprouts.scale.set(sc,sc,sc); }
     }});

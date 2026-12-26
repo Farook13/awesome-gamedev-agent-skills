@@ -89,13 +89,14 @@ try{
   composer.addPass(ssaoPass);
   composer.addPass(new OutputPass());
   gradePass=new ShaderPass({
-    uniforms:{ tDiffuse:{value:null}, uSat:{value:1.10}, uCon:{value:1.06}, uVig:{value:0.12} },
+    uniforms:{ tDiffuse:{value:null}, uSat:{value:1.10}, uCon:{value:1.06}, uVig:{value:0.12}, uWarm:{value:0} },
     vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader:`uniform sampler2D tDiffuse; uniform float uSat,uCon,uVig; varying vec2 vUv;
+    fragmentShader:`uniform sampler2D tDiffuse; uniform float uSat,uCon,uVig,uWarm; varying vec2 vUv;
       void main(){ vec4 c=texture2D(tDiffuse,vUv);
         float l=dot(c.rgb,vec3(0.2126,0.7152,0.0722));
         c.rgb=mix(vec3(l),c.rgb,uSat);
         c.rgb=(c.rgb-0.5)*uCon+0.5;
+        c.rgb=mix(c.rgb, clamp(c.rgb*vec3(1.14,1.03,0.88)+vec3(0.035,0.012,0.0),0.0,1.0), uWarm*0.55);
         float d=distance(vUv,vec2(0.5));
         c.rgb*=1.0-uVig*smoothstep(0.42,0.95,d);
         gl_FragColor=c; }`
@@ -1266,7 +1267,7 @@ function updateSky(dt,advance=true){
     lights.fill.color.set(0x66aacc); lights.fill.intensity=0.10;
     lights.fill.position.set(G.playerPos.x,G.playerPos.y+40,G.playerPos.z); lights.fill.target.position.copy(G.playerPos); lights.fill.target.updateMatrixWorld();
     scene.fog.color.set(0x05080c); scene.fog.density=0.016;
-    G.mistF=0;
+    G.mistF=0; if(gradePass) gradePass.uniforms.uWarm.value=0;
   } else {
     const useMoon=e<-0.03;
     const ld=useMoon?moonDir:sunDir;
@@ -1277,11 +1278,11 @@ function updateSky(dt,advance=true){
     if(useMoon){ lights.sun.color.set(0x9db8ff); lights.sun.intensity=0.32+lightningFlash*3; }
     else {
       lights.sun.color.copy(C(0xff9a3c)).lerp(C(0xfff2d8),smoothstepJS(0.05,0.5,e));
-      lights.sun.intensity=(0.25+dayLight*2.1)*(1-stormF*0.72)+lightningFlash*2.5;
+      lights.sun.intensity=(0.52+dayLight*2.0)*(1-stormF*0.72)+lightningFlash*2.5;
     }
     lights.hemi.color.copy(_c2).lerp(C(0xffffff),0.35);
     lights.hemi.groundColor.set(0x445c33);
-    lights.hemi.intensity=0.22+dayLight*0.45-stormF*0.12+lightningFlash*0.8;
+    lights.hemi.intensity=0.36+dayLight*0.45-stormF*0.12+lightningFlash*0.8;
     lights.amb.color.copy(_c1); lights.amb.intensity=0.28;
     // bounce fill from the opposite sky/ocean
     lights.fill.position.copy(G.playerPos).addScaledVector(sunDir,-90); lights.fill.position.y+=35;
@@ -1293,6 +1294,7 @@ function updateSky(dt,advance=true){
     if(G.region&&G.region.id==='dark') dens+=0.0014;
     scene.fog.density=dens;
     G.mistF=clamp(1-Math.abs(e-0.03)*7,0,1)*(G.weather==='clear'?0.85:0.45)+nightF*0.16;
+    if(gradePass) gradePass.uniforms.uWarm.value=clamp(1-Math.abs(e)*2.4,0,1)*(1-stormF*0.7); // golden hour
   }
   { const envI=underground?0.04:Math.max(0.06,0.13+dayLight*0.32-stormF*0.05);
     for(const m of envMats) m.envMapIntensity=envI; }
