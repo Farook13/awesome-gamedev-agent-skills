@@ -1,0 +1,41 @@
+# The Forgotten Island
+
+A browser-based 3D survival adventure built with Babylon.js, living inside
+the Babylon.js engine monorepo as an independent app (see
+`DEVELOPMENT_LOG.md` for why).
+
+## Run it
+
+```bash
+cd game/forgotten-island
+npm install
+npm run dev       # start the dev server (http://localhost:5173)
+npm run build     # production build -> dist/
+npm run typecheck # TypeScript check only
+```
+
+## Docs
+
+- `DEVELOPMENT_LOG.md` — architecture decisions, milestone status, bugs
+  found & fixed, next steps.
+- `ASSET_MANIFEST.md` — exactly which assets are procedural/synthesized
+  placeholders vs. production-ready, and why.
+- `GAME_FEATURES.md` — feature checklist against the original spec, plus
+  the full controls reference.
+
+## Project layout
+
+```
+src/
+  core/        engine bootstrap, scene manager, input, event bus, config, save game-state machine
+  player/      controller, procedural animation rig, third-person camera
+  world/       terrain/heightmap, ocean, sky, day-night, weather hooks, vegetation, resource nodes
+  survival/    health/hunger/thirst/energy/temperature
+  inventory/   item database + inventory manager
+  crafting/    recipe database + crafting manager
+  building/    placement system
+  story/       mission manager
+  audio/       synthesized SFX/music/ambience
+  save/        localStorage save manager
+  ui/          all HTML/CSS-driven interface panels
+```

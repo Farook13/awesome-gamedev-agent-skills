@@ -1,0 +1,23 @@
+{
+  "name": "forgotten-island",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THE FORGOTTEN ISLAND - a browser-based 3D survival adventure built with Babylon.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5173",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0",
+    "@babylonjs/gui": "^9.40.0",
+    "@babylonjs/loaders": "^9.40.0",
+    "@babylonjs/materials": "^9.40.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0",
+    "vite": "^6.0.0"
+  }
+}

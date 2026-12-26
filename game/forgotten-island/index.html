@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>The Forgotten Island</title>
+    <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+    <div id="app-root">
+        <canvas id="render-canvas" touch-action="none"></canvas>
+
+        <!-- Boot / Loading screen -->
+        <div id="loading-screen" class="screen">
+            <div class="loading-content">
+                <h1 class="game-title">THE FORGOTTEN ISLAND</h1>
+                <div class="loading-bar-track">
+                    <div id="loading-bar-fill" class="loading-bar-fill"></div>
+                </div>
+                <div id="loading-label" class="loading-label">Initializing engine...</div>
+            </div>
+        </div>
+
+        <!-- Main menu -->
+        <div id="main-menu" class="screen hidden">
+            <div class="menu-backdrop"></div>
+            <div class="menu-panel">
+                <h1 class="game-title">THE FORGOTTEN ISLAND</h1>
+                <p class="game-subtitle">2045 &middot; South Pacific</p>
+                <nav class="menu-nav">
+                    <button id="btn-new-game" class="menu-btn">New Game</button>
+                    <button id="btn-continue" class="menu-btn">Continue</button>
+                    <button id="btn-settings" class="menu-btn">Settings</button>
+                    <button id="btn-credits" class="menu-btn">Credits</button>
+                </nav>
+                <div class="menu-footer">Development Build &mdash; Milestone in progress</div>
+            </div>
+        </div>
+
+        <!-- Settings overlay (shared by main menu + pause menu) -->
+        <div id="settings-panel" class="screen hidden">
+            <div class="panel-box">
+                <h2>Settings</h2>
+                <div class="setting-row">
+                    <label for="set-master-vol">Master Volume</label>
+                    <input type="range" id="set-master-vol" min="0" max="100" value="80" />
+                </div>
+                <div class="setting-row">
+                    <label for="set-music-vol">Music Volume</label>
+                    <input type="range" id="set-music-vol" min="0" max="100" value="60" />
+                </div>
+                <div class="setting-row">
+                    <label for="set-sfx-vol">SFX Volume</label>
+                    <input type="range" id="set-sfx-vol" min="0" max="100" value="90" />
+                </div>
+                <div class="setting-row">
+                    <label for="set-sensitivity">Mouse Sensitivity</label>
+                    <input type="range" id="set-sensitivity" min="10" max="200" value="100" />
+                </div>
+                <div class="setting-row">
+                    <label for="set-quality">Graphics Quality</label>
+                    <select id="set-quality">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+                <div class="setting-row checkbox-row">
+                    <label for="set-invert-y">Invert Camera Y</label>
+                    <input type="checkbox" id="set-invert-y" />
+                </div>
+                <button id="btn-settings-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Credits -->
+        <div id="credits-panel" class="screen hidden">
+            <div class="panel-box">
+                <h2>Credits</h2>
+                <p>THE FORGOTTEN ISLAND</p>
+                <p class="credits-text">An original browser survival adventure built with Babylon.js.<br/>
+                All terrain, vegetation, characters, audio and effects in this build are original,
+                procedurally generated or synthesized assets created for this project.</p>
+                <button id="btn-credits-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- In-game HUD -->
+        <div id="game-hud" class="screen hidden hud">
+            <div class="hud-top-left">
+                <div class="vital-bars">
+                    <div class="vital-bar health"><div class="vital-icon">&#10084;</div><div class="bar-track"><div id="bar-health" class="bar-fill"></div></div></div>
+                    <div class="vital-bar hunger"><div class="vital-icon">&#127831;</div><div class="bar-track"><div id="bar-hunger" class="bar-fill"></div></div></div>
+                    <div class="vital-bar thirst"><div class="vital-icon">&#128167;</div><div class="bar-track"><div id="bar-thirst" class="bar-fill"></div></div></div>
+                    <div class="vital-bar energy"><div class="vital-icon">&#9889;</div><div class="bar-track"><div id="bar-energy" class="bar-fill"></div></div></div>
+                    <div class="vital-bar temperature"><div class="vital-icon">&#127777;</div><div class="bar-track"><div id="bar-temperature" class="bar-fill"></div></div></div>
+                </div>
+            </div>
+
+            <div class="hud-top-center">
+                <div id="mission-banner" class="mission-banner hidden"></div>
+            </div>
+
+            <div class="hud-top-right">
+                <div id="compass" class="compass">
+                    <div id="compass-strip" class="compass-strip"></div>
+                </div>
+                <div id="clock-display" class="clock-display">06:00</div>
+            </div>
+
+            <div id="interaction-prompt" class="interaction-prompt hidden"></div>
+
+            <div id="pickup-toast" class="pickup-toast hidden"></div>
+
+            <div class="hud-bottom-left">
+                <div id="hotbar" class="hotbar"></div>
+            </div>
+
+            <div class="hud-bottom-right desktop-only">
+                <div class="key-hints">
+                    <span>WASD Move</span><span>Shift Sprint</span><span>Space Jump</span><span>C Crouch</span>
+                    <span>E Interact</span><span>F Use Tool</span><span>I Inventory</span><span>B Build</span><span>M Map</span><span>Esc Pause</span>
+                </div>
+            </div>
+
+            <div id="crosshair" class="crosshair"></div>
+        </div>
+
+        <!-- Mobile touch controls: shown/hidden explicitly by Game.ts (only
+             while playing AND on a touch device), not by the .mobile-only
+             CSS trick alone (that trick is !important-overridden by .hidden,
+             so it's only used here for internal sub-elements, not this root). -->
+        <div id="mobile-controls" class="screen hidden">
+            <div id="joystick-zone" class="joystick-zone">
+                <div id="joystick-base" class="joystick-base">
+                    <div id="joystick-knob" class="joystick-knob"></div>
+                </div>
+            </div>
+            <div id="camera-zone" class="camera-zone"></div>
+            <div class="mobile-buttons">
+                <button id="btn-mobile-jump" class="mobile-btn">Jump</button>
+                <button id="btn-mobile-sprint" class="mobile-btn">Sprint</button>
+                <button id="btn-mobile-crouch" class="mobile-btn">Crouch</button>
+                <button id="btn-mobile-interact" class="mobile-btn primary">Interact</button>
+                <button id="btn-mobile-tool" class="mobile-btn primary">Use</button>
+            </div>
+            <div class="mobile-top-buttons">
+                <button id="btn-mobile-inventory" class="mobile-icon-btn">Inv</button>
+                <button id="btn-mobile-build" class="mobile-icon-btn">Build</button>
+                <button id="btn-mobile-map" class="mobile-icon-btn">Map</button>
+                <button id="btn-mobile-pause" class="mobile-icon-btn">Pause</button>
+            </div>
+        </div>
+
+        <!-- Inventory -->
+        <div id="inventory-panel" class="screen hidden">
+            <div class="panel-box wide">
+                <h2>Inventory</h2>
+                <div id="inventory-grid" class="inventory-grid"></div>
+                <div id="inventory-detail" class="inventory-detail">Select an item to see details.</div>
+                <button id="btn-inventory-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Crafting -->
+        <div id="crafting-panel" class="screen hidden">
+            <div class="panel-box wide">
+                <h2>Crafting</h2>
+                <div id="crafting-list" class="crafting-list"></div>
+                <button id="btn-crafting-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Building -->
+        <div id="building-panel" class="screen hidden">
+            <div class="panel-box wide">
+                <h2>Build</h2>
+                <div id="building-list" class="crafting-list"></div>
+                <p class="hint-text">Select a piece, then left-click in the world to place it (R to rotate, right-click / Esc to cancel).</p>
+                <button id="btn-building-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Map -->
+        <div id="map-panel" class="screen hidden">
+            <div class="panel-box wide">
+                <h2>Island Map</h2>
+                <canvas id="map-canvas" width="512" height="512"></canvas>
+                <button id="btn-map-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Journal / Missions -->
+        <div id="journal-panel" class="screen hidden">
+            <div class="panel-box wide">
+                <h2>Journal</h2>
+                <div id="journal-list" class="journal-list"></div>
+                <button id="btn-journal-close" class="menu-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Pause menu -->
+        <div id="pause-menu" class="screen hidden">
+            <div class="menu-backdrop"></div>
+            <div class="menu-panel">
+                <h2>Paused</h2>
+                <nav class="menu-nav">
+                    <button id="btn-resume" class="menu-btn">Resume</button>
+                    <button id="btn-save" class="menu-btn">Save Game</button>
+                    <button id="btn-pause-settings" class="menu-btn">Settings</button>
+                    <button id="btn-quit-menu" class="menu-btn">Quit to Menu</button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Death screen -->
+        <div id="death-screen" class="screen hidden">
+            <div class="menu-backdrop death"></div>
+            <div class="menu-panel">
+                <h2 class="death-title">YOU DIED</h2>
+                <p id="death-cause" class="game-subtitle"></p>
+                <nav class="menu-nav">
+                    <button id="btn-respawn" class="menu-btn">Respawn</button>
+                    <button id="btn-death-menu" class="menu-btn">Quit to Menu</button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- Cinematic subtitle / letterbox -->
+        <div id="cinematic-bars" class="cinematic-bars hidden">
+            <div class="bar top"></div>
+            <div class="bar bottom"></div>
+            <div id="subtitle-text" class="subtitle-text"></div>
+            <button id="btn-skip-cinematic" class="skip-btn hidden">Skip &#9658;</button>
+        </div>
+
+        <div id="toast-container" class="toast-container"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
