@@ -126,3 +126,9 @@ in the design doc's systems list is playable; post-ending free-roam continues in
 - **Terrain**: 240-segment mesh (≈58k verts) with a richer sand→grass→forest→rock palette, dry-grass sun patches, lush dark riverbanks, wet-sand waterline, and a 512px procedural detail map (repeat 150) with stronger normal + roughness variation.
 - **Vegetation**: alpha-tested crossed grass-blade cards (wind-swayed) instead of cones; twin offset canopy blobs on smoother detail-2 foliage with per-tree tint variation; bent twisted trunks in the Dark Forest; jittered 10-sided pines; new shoreline rocks and driftwood logs on the beaches.
 - **Sky/clouds**: warm horizon glow around the sun, below-horizon haze to melt the sea into the sky, and soft alpha sprite cumulus instead of faceted spheres. Exposure/hemisphere/IBL rebalanced so colours stay saturated instead of washing out.
+
+
+## Big graphics leap — painted terrain + real trees + bigger world
+- **Terrain albedo is now a painted 1024² texture** baked per-pixel from the heightfield rules (wet sand → grass → forest floor, slope/altitude rock, dry sun patches, lush riverbanks, military dirt, volcanic basalt, underwater tint). Vertex colours now carry only the baked AO. Result: crisp mottled ground detail at every distance instead of 1.8 m colour cells.
+- **Trees rebuilt from scratch**: tapered bent trunks with 4–5 real branches and crowns of crossed leaf-cluster cards (360 painted leaves per card) wrapped around a dark inner core — no more single faceted blobs. Dark Forest uses the same template with gloomy tints. Palms, pines, rocks and grass also scaled up so the world feels grand instead of miniature.
+- **Full-resolution rendering** (pixel-ratio cap raised to 2 on touch devices too).
