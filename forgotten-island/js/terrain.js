@@ -76,10 +76,38 @@ function rawHeight(x,z){
   h -= carve;
   return h;
 }
-for(const s of SITES){ s.baseH = Math.max(rawHeight(s.x,s.z), s.id==='beachCamp'||s.id==='shipwreck' ? 1.1 : 0.4); }
+// Eroded heightfield grid (Terrain3D-style thermal erosion baked at load):
+// rawHeight is sampled onto a grid, relaxed with talus-limited transfers so steep
+// faces shed scree/gullies instead of staying analytic-smooth. The river channel
+// and deep seabed are protected. groundHeight() then bilinear-samples this grid.
+const GN=384, GCELL=440/(GN-1);
+const hgrid=new Float32Array(GN*GN);
+for(let j=0;j<GN;j++) for(let i=0;i<GN;i++) hgrid[j*GN+i]=rawHeight(-220+i*GCELL,-220+j*GCELL);
+{
+  const prot=new Uint8Array(GN*GN);
+  for(let j=0;j<GN;j++) for(let i=0;i<GN;i++){ const k=j*GN+i;
+    if(hgrid[k]<-3||riverDist(-220+i*GCELL,-220+j*GCELL)<7) prot[k]=1; }
+  const delta=new Float32Array(GN*GN); const TALUS=0.85, RATE=0.22;
+  const move=(k,nk)=>{ if(prot[nk])return; const diff=hgrid[k]-hgrid[nk];
+    if(diff>TALUS){ const mv=(diff-TALUS)*RATE; delta[k]-=mv; delta[nk]+=mv; } };
+  for(let it=0;it<4;it++){
+    delta.fill(0);
+    for(let j=1;j<GN-1;j++) for(let i=1;i<GN-1;i++){
+      const k=j*GN+i; if(prot[k]) continue;
+      move(k,k+1); move(k,k-1); move(k,k+GN); move(k,k-GN);
+    }
+    for(let k=0;k<GN*GN;k++) hgrid[k]+=delta[k];
+  }
+}
+function gridSample(x,z){
+  const gx=clamp((x+220)/GCELL,0,GN-1.001), gz=clamp((z+220)/GCELL,0,GN-1.001);
+  const ix=gx|0, iz=gz|0, fx=gx-ix, fz=gz-iz, a=iz*GN+ix;
+  return (hgrid[a]*(1-fx)+hgrid[a+1]*fx)*(1-fz)+(hgrid[a+GN]*(1-fx)+hgrid[a+GN+1]*fx)*fz;
+}
+for(const s of SITES){ s.baseH = Math.max(gridSample(s.x,s.z), s.id==='beachCamp'||s.id==='shipwreck' ? 1.1 : 0.4); }
 
 export function groundHeight(x,z){
-  let h = rawHeight(x,z);
+  let h = gridSample(x,z);
   for(const s of SITES){
     const d = Math.hypot(x-s.x, z-s.z);
     if(d < s.r*1.6){

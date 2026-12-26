@@ -30,6 +30,17 @@ function pbrMaterial(name, rx, ry, opts={}){
   }, opts.extra||{}));
 }
 
+// PBR material from a Terrain3D demo texture pair (rock023 / ground037, MIT):
+// downscaled albedo (JPG) + normal (PNG) in assets/textures/terrain3d/.
+function terrain3dMaterial(albedo, normal, rx, ry, opts={}){
+  const nT=loadTex(normal,rx,ry); nT.colorSpace=THREE.NoColorSpace;
+  return new THREE.MeshStandardMaterial(Object.assign({
+    map:loadTex(albedo,rx,ry), normalMap:nT,
+    normalScale:new THREE.Vector2(opts.ns??0.85, opts.ns??0.85),
+    roughness:opts.rough??0.95,
+  }, opts.extra||{}));
+}
+
 function canvasSprite(inner, outer){
   const c=document.createElement('canvas'); c.width=c.height=128;
   const g=c.getContext('2d'); const gr=g.createRadialGradient(64,64,4,64,64,62);
@@ -199,7 +210,7 @@ export class World {
     this.mats = {
       sand:  pbrMaterial('sand.png',60,60,{ns:0.5}),
       bark:  pbrMaterial('bark.png',1,2,{ns:0.9}),
-      rock:  pbrMaterial('rock.png',2,2,{ns:0.9, extra:{flatShading:true}}),
+      rock:  terrain3dMaterial('terrain3d/rock_albedo.jpg','terrain3d/rock_normal.png',2,2,{ns:0.85, extra:{flatShading:true}}),
       planks:pbrMaterial('wood_planks.png',2,2,{ns:0.55}),
       brick: pbrMaterial('stone_bricks.png',3,3,{ns:0.8}),
       metal: pbrMaterial('rusted_metal.png',2,2,{ns:0.4, extra:{metalness:0.55}}),
@@ -250,46 +261,94 @@ export class World {
     for(let i=0;i<pos.count;i++){ const a=aoArr[i]; colors[i*3]=a; colors[i*3+1]=a; colors[i*3+2]=a; }
     geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
     geo.computeVertexNormals();
-    // Runtime tileable procedural noise (js/noise.js) as detail albedo + Sobel normal map.
-    const noiseTex=makeTileableNoiseTexture({size:512,seed:2045,octaves:5,base:0.76,amp:0.28,repeat:150});
-    const terrainNormal=heightToNormalTexture(noiseTex,2.2);
-    const mat=new THREE.MeshStandardMaterial({ vertexColors:true, map:this.bakeTerrainAlbedo(), normalMap:terrainNormal, roughnessMap:noiseTex,
-      normalScale:new THREE.Vector2(0.55,0.55), roughness:1 });
-    // Detail mapping: two repeating world-space noise octaves multiplied into the albedo
-    // within ~110 m of the camera (fades out to avoid shimmer) -> crisp ground up close.
+    // NOTE: no FFT-noise normal/roughness maps here — their blobby Sobel normals turned steep
+    // cliffs into leopard spots. Surface detail comes from the splat layers' own PBR normals
+    // (injected in-shader below) over the smooth geometric normals.
+    const mat=new THREE.MeshStandardMaterial({ vertexColors:true, map:this.bakeSplatMap(), roughness:0.96 });
+    // Terrain3D-style splat texturing: the baked RGBA mask (sand/grass/rock/dirt, sampled
+    // through `map`) blends four repeating detail textures in-shader; world-space detail
+    // octaves add near-camera grain on top. Rock areas also get lower roughness.
     const detailTex=makeTileableNoiseTexture({size:256,seed:777,octaves:4,base:0.5,amp:0.5,repeat:1});
     mat.onBeforeCompile=(sh)=>{
       sh.uniforms.uDetail={value:detailTex};
+      sh.uniforms.uSandL={value:loadTex('sand.png')};
+      sh.uniforms.uGrassL={value:loadTex('grass.png')};
+      // Terrain3D demo PBR layers (Farook13/Terrain3D, MIT): rock023 + ground037, downscaled.
+      sh.uniforms.uGroundL={value:loadTex('terrain3d/ground_albedo.jpg')};
+      sh.uniforms.uRockL={value:loadTex('terrain3d/rock_albedo.jpg')};
+      const dataTex=(n)=>{ const t=loadTex(n); t.colorSpace=THREE.NoColorSpace; return t; };
+      sh.uniforms.uGroundN={value:dataTex('terrain3d/ground_normal.png')};
+      sh.uniforms.uRockN={value:dataTex('terrain3d/rock_normal.png')};
+      sh.uniforms.uDirtN={value:dataTex('pbr/forest_floor_normal.png')};
+      sh.uniforms.uDirtL={value:loadTex('forest_floor.png')};
       sh.vertexShader='varying vec2 vPosXZ;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n\tvPosXZ = position.xz;');
-      sh.fragmentShader=('uniform sampler2D uDetail;\nvarying vec2 vPosXZ;\n')+sh.fragmentShader.replace('#include <map_fragment>',
+      sh.fragmentShader=('uniform sampler2D uDetail,uSandL,uGrassL,uGroundL,uRockL,uGroundN,uRockN,uDirtN,uDirtL;\nvarying vec2 vPosXZ;\n')+sh.fragmentShader
+        .replace('#include <map_fragment>',
       `#include <map_fragment>
+       vec4 splatW = diffuseColor;
+       float ws = max( splatW.r + splatW.g + splatW.b + splatW.a, 1e-4 );
+       vec2 tuv = vMapUv * 95.0;
+       vec3 grassC = mix( texture2D( uGrassL, tuv * 1.35 ).rgb,
+                          texture2D( uGroundL, tuv * 1.5 ).rgb * vec3( 0.56, 1.02, 0.48 ), 0.62 );
+       vec3 rockC = texture2D( uRockL, tuv * 2.2 ).rgb * vec3( 1.06, 1.0, 0.90 );
+       vec3 tc = texture2D( uSandL, tuv ).rgb * splatW.r
+               + grassC * splatW.g
+               + rockC * splatW.b
+               + texture2D( uDirtL, tuv * 1.1 ).rgb * splatW.a;
+       diffuseColor.rgb = tc / ws * 1.06;
+       diffuseColor.a = 1.0;
        float camd = length( vViewPosition );
        float detFade = 1.0 - smoothstep( 30.0, 110.0, camd );
        float det1 = texture2D( uDetail, vPosXZ * 0.32 ).r;
        float det2 = texture2D( uDetail, vPosXZ * 0.075 ).g;
-       diffuseColor.rgb *= mix( 1.0, ( 0.80 + det1 * 0.40 ) * ( 0.88 + det2 * 0.24 ), detFade );`);
+       diffuseColor.rgb *= mix( 1.0, ( 0.88 + det1 * 0.24 ) * ( 0.93 + det2 * 0.16 ), detFade );`)
+        .replace('#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>
+       {
+         float rockW2 = splatW.b / ws;
+         float grassW2 = splatW.g / ws;
+         float dirtW2 = splatW.a / ws;
+         float nBlend = clamp( rockW2 + grassW2 + dirtW2, 0.0, 1.0 );
+         if( nBlend > 0.003 ){
+           vec2 rockUv = tuv * 2.2;
+           vec3 rN = texture2D( uRockN, rockUv ).rgb * 2.0 - 1.0;
+           vec3 gN = texture2D( uGroundN, tuv * 1.5 ).rgb * 2.0 - 1.0;
+           vec3 dN = texture2D( uDirtN, tuv * 1.8 ).rgb * 2.0 - 1.0;
+           vec3 mapNt = normalize( rN * rockW2 + gN * grassW2 + dN * dirtW2 + vec3( 0.0, 0.0, 1.0 ) * nBlend );
+           vec3 q0 = dFdx( - vViewPosition );
+           vec3 q1 = dFdy( - vViewPosition );
+           vec2 st0 = dFdx( rockUv );
+           vec2 st1 = dFdy( rockUv );
+           float detN = st0.s * st1.t - st0.t * st1.s;
+           if( abs( detN ) > 1e-7 ){
+             vec3 S = normalize( q0 * st1.t - q1 * st0.t );
+             vec3 T = normalize( - q0 * st1.s + q1 * st0.s );
+             vec3 Nn = normalize( normal );
+             vec3 pert = normalize( S * mapNt.x + T * mapNt.y + Nn * mapNt.z );
+             normal = normalize( mix( Nn, pert, nBlend * 0.85 ) );
+           }
+         }
+       }`)
+        .replace('#include <roughnessmap_fragment>',
+      `#include <roughnessmap_fragment>
+       roughnessFactor = clamp( roughnessFactor * ( 1.0 - splatW.b * 0.16 ), 0.55, 1.0 );`);
     };
-    mat.customProgramCacheKey=()=>'terrain-detail';
+    mat.customProgramCacheKey=()=>'terrain-splat';
     const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; m.name='terrain'; this.scene.add(m);
     this.terrain=m;
   }
 
-  // Painted 1536² ground albedo baked from the heightfield colour rules (sand/wet/grass/
-  // forest/rock/river/dry patches/underwater tint) -> crisp per-pixel detail at any distance.
-  bakeTerrainAlbedo(){
-    const N=1536, cv=document.createElement('canvas'); cv.width=cv.height=N;
-    const ctx=cv.getContext('2d'); const img=ctx.createImageData(N,N); const d=img.data;
-    const cSand=new THREE.Color(0xe2c88f), cWet=new THREE.Color(0xb99a68), cGrass=new THREE.Color(0x5c993c),
-          cForest=new THREE.Color(0x38652a), cRock=new THREE.Color(0x767062), cDark=new THREE.Color(0x2c3a26),
-          cMud=new THREE.Color(0x7d6242), cBasalt=new THREE.Color(0x3c3838), cPeak=new THREE.Color(0xbdb6a4),
-          cDry=new THREE.Color(0xb0a05c), cLush=new THREE.Color(0x3d6b2a), cSub=new THREE.Color(0x8a9a6a), tmp=new THREE.Color();
-    const GN=256, riverG=new Float32Array(GN*GN), dryG=new Float32Array(GN*GN), nAG=new Float32Array(GN*GN), nBG=new Float32Array(GN*GN);
+  // Baked RGBA splat mask (Terrain3D layer weights): R=sand G=grass B=rock A=dirt/forest-floor,
+  // derived from height/slope/river/dryness rules over the (eroded) heightfield.
+  bakeSplatMap(){
+    const N=1024;
+    const data=new Uint8Array(N*N*4); // DataTexture: no canvas premultiplied-alpha distortion
+    const GN=256, riverG=new Float32Array(GN*GN), dryG=new Float32Array(GN*GN), nAG=new Float32Array(GN*GN);
     for(let j=0;j<GN;j++) for(let i=0;i<GN;i++){
       const x=-220+440*i/(GN-1), z=-220+440*j/(GN-1), k=j*GN+i;
       riverG[k]=riverDist(x,z);
       dryG[k]=noise2(x*0.045+31.7,z*0.045-17.3);
       nAG[k]=noise2(x*0.35,z*0.35)*0.5+0.5;
-      nBG[k]=noise2(x*1.7+9.1,z*1.7-4.2)*0.5+0.5;
     }
     const sample=(g,x,z)=>{
       const gx=Math.max(0,Math.min(GN-1.001,(x+220)/440*(GN-1))), gz=Math.max(0,Math.min(GN-1.001,(z+220)/440*(GN-1)));
@@ -303,29 +362,25 @@ export class World {
         const x=-220+i*step, k=j*N+i, h=Hg[k];
         const i0=Math.max(0,i-3), i1=Math.min(N-1,i+3), j0=Math.max(0,j-3), j1=Math.min(N-1,j+3);
         const sl=Math.hypot((Hg[j*N+i1]-Hg[j*N+i0])/((i1-i0)*step),(Hg[j1*N+i]-Hg[j0*N+i])/((j1-j0)*step));
-        const rd=sample(riverG,x,z), na=sample(nAG,x,z), nb=sample(nBG,x,z), dryN=sample(dryG,x,z);
-        tmp.copy(cSand);
-        if(h<0.55) tmp.copy(cWet);
-        else if(h<2.1) tmp.lerpColors(cSand,cGrass,smoothstep(1.2,2.1,h));
-        else tmp.lerpColors(cSand,cGrass,smoothstep(2.6,4.4,h));
-        if(h>3.6) tmp.lerpColors(cGrass,cForest,(0.35+na*0.4)*smoothstep(3.6,6.5,h));
-        const darkW=Math.exp(-((x+95)**2+(z+45)**2)/(2*44**2)); tmp.lerp(cDark,darkW*0.55);
-        const milW=Math.exp(-((x-95)**2+(z+55)**2)/(2*26**2)); tmp.lerp(cMud,milW*0.7);
-        if(rd<7) tmp.lerp(cMud,(1-rd/7)*0.8);
-        const volW=Math.exp(-((x+58)**2+(z-72)**2)/(2*20**2)); tmp.lerp(cBasalt,volW*0.8);
+        const rd=sample(riverG,x,z), na=sample(nAG,x,z), dryN=sample(dryG,x,z);
         const rockiness=Math.max(smoothstep(0.75,1.3,sl),smoothstep(26,38,h)*0.85);
-        tmp.lerp(volW>0.4?cBasalt:cRock,rockiness);
-        if(h>30) tmp.lerp(cPeak,smoothstep(30,38,h)*0.7);
+        let wSand=1-smoothstep(2.6,4.6,h);
+        let wGrass=smoothstep(2.2,4.2,h)*(1-rockiness)*(1-smoothstep(14,24,h));
+        let wDirt=smoothstep(3.6,6.5,h)*(1-rockiness)*(0.45+na*0.45);
+        let wRock=rockiness;
         const dry=smoothstep(0.52,0.78,dryN)*smoothstep(16,8,h)*smoothstep(1.2,3,h)*(1-rockiness);
-        if(dry>0) tmp.lerp(cDry,dry*0.30);
-        if(rd<11&&h>1.0) tmp.lerp(cLush,(1-rd/11)*0.45);
-        if(h<0) tmp.lerp(cSub,smoothstep(0,-6,h)*0.45);
-        const m=0.86+na*0.22+nb*0.12, o=k*4;
-        d[o]=Math.min(255,tmp.r*m*255); d[o+1]=Math.min(255,tmp.g*m*255); d[o+2]=Math.min(255,tmp.b*m*255); d[o+3]=255;
+        wGrass*=1-dry*0.7; wSand+=dry*0.55;
+        if(rd<11&&h>1.0) wDirt+=(1-rd/11)*0.5;
+        const milW=Math.exp(-((x-95)**2+(z+55)**2)/(2*26**2)); wDirt+=milW*0.85;
+        const darkW=Math.exp(-((x+95)**2+(z+45)**2)/(2*44**2)); wDirt+=darkW*0.8;
+        const volW=Math.exp(-((x+58)**2+(z-72)**2)/(2*20**2)); wRock+=volW*0.9;
+        const sum=Math.max(1e-4,wSand+wGrass+wRock+wDirt), o=k*4;
+        data[o]=255*wSand/sum; data[o+1]=255*wGrass/sum; data[o+2]=255*wRock/sum; data[o+3]=255*wDirt/sum;
       }
     }
-    ctx.putImageData(img,0,0);
-    const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t;
+    const t=new THREE.DataTexture(data,N,N,THREE.RGBAFormat);
+    t.flipY=true; t.colorSpace=THREE.NoColorSpace; t.anisotropy=8;
+    t.magFilter=t.minFilter=THREE.LinearFilter; t.needsUpdate=true; return t;
   }
 
   // ---------- ocean shader: waves + sun glint + shore foam ----------
@@ -831,7 +886,7 @@ export class World {
     floor.rotation.x=-Math.PI/2; floor.position.y=Y+0.12; floor.receiveShadow=true; g.add(floor);
     const rim=new THREE.Mesh(new THREE.RingGeometry(20,21.2,48), new THREE.MeshBasicMaterial({color:0x22ccff,transparent:true,opacity:0.5,side:THREE.DoubleSide}));
     rim.rotation.x=-Math.PI/2; rim.position.y=Y+0.2; g.add(rim); this.arenaRim=rim;
-    const wallMat=new THREE.MeshStandardMaterial({map:loadTex('rock.png',14,4),color:0x6a6f72,roughness:1,side:THREE.BackSide});
+    const wallMat=new THREE.MeshStandardMaterial({map:loadTex('terrain3d/rock_albedo.jpg',10,3),color:0x6a6f72,roughness:1,side:THREE.BackSide});
     const wall=new THREE.Mesh(new THREE.CylinderGeometry(58,58,34,40,1,true), wallMat);
     wall.position.y=Y+17; g.add(wall);
     const ceil=new THREE.Mesh(new THREE.CircleGeometry(58,32), new THREE.MeshStandardMaterial({color:0x11151a,roughness:1,side:THREE.DoubleSide}));

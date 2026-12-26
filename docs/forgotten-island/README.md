@@ -171,3 +171,21 @@ Matching the composition of a photoreal survivor-camp reference (within WebGL li
   bottom-left with circular icons (green health, pale bars), clock top-right, minimap under it,
   icon column mid-right, desktop key hints bottom-right, and a 10-slot hotbar bottom-center
   (weapons equip on click, consumables use on click, counts and key numbers shown).
+
+## Terrain3D-style terrain generation (latest pass)
+
+The island terrain now follows the approach of [Farook13/Terrain3D](https://github.com/Farook13/Terrain3D)
+(a fork of TokisanGames' Terrain3D for Godot 4), ported to the browser:
+
+- **Eroded heightfield** — the analytic island height is sampled onto a 384² grid and relaxed
+  with talus-limited thermal erosion (4 iterations) at load, so cliffs shed scree and gullies
+  instead of staying perfectly smooth. The river channel and seabed are protected, and gameplay
+  site flattening still applies on top.
+- **Splatmap layering** — a baked 1024² RGBA splat mask (R=sand, G=grass, B=rock, A=dirt),
+  derived from height/slope/river rules, blends four repeating PBR detail layers in-shader.
+- **Demo PBR textures** — the rock and grass layers (plus all rock props, the waterfall cliff
+  and cave walls) use the `rock023` and `ground037` texture sets from the Terrain3D demo
+  (`project/demo/assets/textures/`), downscaled to 512² in `assets/textures/terrain3d/`,
+  with their normals blended by slope weight. Terrain3D is MIT-licensed; textures originate
+  from ambientCG. The Godot C++ plugin itself cannot run in WebGL, so its terrain techniques
+  (erosion + splat texturing) are reimplemented in `js/terrain.js` / `js/world.js`.
